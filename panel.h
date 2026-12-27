@@ -241,11 +241,13 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
 }
 
 #import "editor.h"
+#import "history.h"
+#import "navigation.h"
 @interface WearPanel : NSViewController
 @property NSTextField *wear,*elapsed,*power,*level,*volume;
 @property(copy) NSString *readingTime;
 @property NSButton *wearHistory;
-@property NSImageView *logArrow;
+@property NSImageView *logArrow,*powerArrow;
 @property WearView *ambientRows,*presetRow;
 @property SoundGroup *noiseGroup,*soundGroup,*voiceGroup;
 @property(copy) void (^sizeChanged)(NSSize);
@@ -261,7 +263,15 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
 @property int lastPreset;
 - (void)observePreset:(int)code;
 @property NSArray<NSView *> *sections;
-@property NSMutableArray<NSString *> *wearLog,*batteryLog;
+@property NSMutableArray<XM6Event *> *wearLog,*batteryLog;
+@property WearView *mainContent,*detailPane;
+@property XM6History *history;
+@property XM6Page page,parentPage;
+@property NSButton *batteryHistory,*logCopyButton,*clearEvents;
+- (void)navigate:(XM6Page)page parent:(XM6Page)parent;
+- (void)backPage:(id)sender;
+- (void)selectPhoto:(int)tag forFinish:(int)code;
+- (void)refreshHistory;
 - (void)recordPower:(Detail)d;
 - (void)recordWear:(State)s;
 @property(copy) void (^beginPreview)(Detail);
@@ -280,7 +290,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
 @property(copy) void (^photoChanged)(void);
 @property(copy) void (^change)(Control,int);
 @property BOOL busy;
-- (void)options:(NSButton *)sender;
+- (void)options:(id)sender;
 - (void)refresh:(State)s detail:(Detail)d since:(double)started at:(NSDate *)read;
 - (void)changed:(NSControl *)sender;
 @end
@@ -288,6 +298,9 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
 - (void)loadView {
     WearView *v=[[WearView alloc] initWithFrame:NSMakeRect(0,0,364,518)];
     self.view=v;
+    _mainContent=[[WearView alloc] initWithFrame:v.bounds];
+    _mainContent.wantsLayer=YES;
+    [v addSubview:_mainContent];
     NSColor *text=NSColor.labelColor,*sub=NSColor.secondaryLabelColor;
     _shownFinish=-1;
     _product=[[NSImageView alloc] initWithFrame:NSMakeRect(11,7,104,104)];
@@ -316,12 +329,12 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     _wearHistory.accessibilityLabel=@"Wear Log";
     [_wear setAccessibilityElement:NO]; [_elapsed setAccessibilityElement:NO];
     [v addSubview:_wearHistory];
-    _more=[NSButton buttonWithImage:symbol(@"ellipsis",14) target:self action:@selector(options:)];
+    _more=[NSButton buttonWithImage:symbol(@"gearshape",16) target:self action:@selector(options:)];
     _more.bordered=NO;
     _more.contentTintColor=NSColor.labelColor;
     _more.frame=NSMakeRect(312,14,36,32);
-    _more.imagePosition=NSImageOnly; _more.toolTip=@"More options";
-    [_more setAccessibilityLabel:@"More options"]; [v addSubview:_more];
+    _more.imagePosition=NSImageOnly; _more.toolTip=@"Settings";
+    [_more setAccessibilityLabel:@"Settings"]; [v addSubview:_more];
     NSTextField *name=textAt(v,@"WH-1000XM6",NSMakeRect(120,18,191,27),19,NSFontWeightSemibold,text);
     name.alignment=NSTextAlignmentLeft;
     _power=textAt(v,@"",NSMakeRect(155,50,200,21),13,NSFontWeightRegular,sub);
@@ -329,7 +342,17 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     _battery.wantsLayer=YES;
     [_battery setAccessibilityElement:NO];
     [v addSubview:_battery];
-    SoundGroup *noise=_noiseGroup=groupAt(v,116,128,@[@88]);
+    _powerArrow=[[NSImageView alloc] initWithFrame:NSMakeRect(310,53,8,12)];
+    _powerArrow.image=_logArrow.image;
+    _powerArrow.contentTintColor=NSColor.tertiaryLabelColor;
+    [_powerArrow setAccessibilityElement:NO]; [v addSubview:_powerArrow];
+    _batteryHistory=[NSButton buttonWithTitle:@"" target:self action:@selector(showBatteryLog:)];
+    _batteryHistory.frame=NSMakeRect(118,44,230,27);
+    _batteryHistory.bordered=NO;
+    _batteryHistory.accessibilityLabel=@"Battery Log";
+    _batteryHistory.toolTip=@"Battery Log";
+    [v addSubview:_batteryHistory];
+    SoundGroup *noise=_noiseGroup=groupAt(_mainContent,116,128,@[@88]);
     _noise=[NSSegmentedControl segmentedControlWithLabels:@[@"Noise Cancelling",@"Ambient",@"Off"] trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(changed:)];
     _noise.frame=NSMakeRect(9,9,318,30); _noise.tag=ChangeNoise;
     [_noise setWidth:138 forSegment:0]; [_noise setWidth:96 forSegment:1]; [_noise setWidth:64 forSegment:2];
@@ -342,7 +365,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     _level=readingAt(_ambientRows,0);
     rowHeading(_ambientRows,40,@"person.wave.2",@"Focus on Voice");
     _focus=switchAt(_ambientRows,40,@"Focus on Voice",ChangeVoice,self);
-    SoundGroup *sound=_soundGroup=groupAt(v,254,160,@[@40,@80,@120]);
+    SoundGroup *sound=_soundGroup=groupAt(_mainContent,254,160,@[@40,@80,@120]);
     rowHeading(sound,0,@"speaker.wave.2",@"Volume");
     _volumeSlider=sliderAt(sound,0,@"Headphone Volume",ChangeVolume,30,self);
     _volume=readingAt(sound,0);
@@ -382,7 +405,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
         entry.tag=tag++; entry.representedObject=genre;
         entry.toolTip=[NSString stringWithUTF8String:xm6Profile(genre)->description];
     }
-    SoundGroup *voice=_voiceGroup=groupAt(v,424,80,@[@40]);
+    SoundGroup *voice=_voiceGroup=groupAt(_mainContent,424,80,@[@40]);
     rowHeading(voice,0,@"quote.bubble",@"Speak-to-Chat");
     _chat=switchAt(voice,0,@"Speak-to-Chat",ChangeChat,self);
     rowHeading(voice,40,@"pause.circle",@"Pause on Removal");
@@ -395,9 +418,10 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     __weak WearPanel *weakSelf=self;
     _editor.dismiss=^{[weakSelf endEditingSound];};
     _editor.promptVisible=^(BOOL visible){
-        weakSelf.more.enabled=weakSelf.wearHistory.enabled=!visible;
+        weakSelf.more.enabled=weakSelf.wearHistory.enabled=weakSelf.batteryHistory.enabled=!visible;
     };
-    [v addSubview:_editor];
+    _editor.promptHost=v;
+    [_mainContent addSubview:_editor];
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(appearanceChanged:) name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil];
 
 }
@@ -418,7 +442,9 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     }
     CGFloat voiceY=NSMaxY(_soundGroup.frame)+10;
     moveGroup(_voiceGroup,NSMakeRect(14,voiceY,336,80));
-    NSSize size=NSMakeSize(364,(_editor.hidden ? NSMaxY(_voiceGroup.frame) : NSMaxY(_editor.frame))+14);
+    CGFloat height=_editor.hidden ? NSMaxY(_voiceGroup.frame) : NSMaxY(_editor.frame);
+    [_mainContent setFrameSize:NSMakeSize(364,height+14)];
+    NSSize size=NSMakeSize(364,(_detailPane ? NSMaxY(_detailPane.frame) : height)+14);
     if(!NSEqualSizes(self.view.frame.size,size)) {
         [self.view setFrameSize:size];
         if(_sizeChanged) _sizeChanged(size);
@@ -429,7 +455,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
 }
 - (void)customize:(id)sender {
     (void)sender;
-    if(!_editEQ.enabled || _presetRow.hidden || !_editor.hidden) return;
+    if(_page!=SoundPage || !_editEQ.enabled || _presetRow.hidden || !_editor.hidden) return;
     [_editor start:_displayed];
     if(_beginPreview) _beginPreview(_displayed);
     for(NSView *view in _sections) view.hidden=YES;
@@ -488,114 +514,166 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
 }
 - (void)recordWear:(State)s {
     if(s!=Worn && s!=Removed && s!=Disconnected && s!=Waiting) return;
-    if(!self.wearLog) self.wearLog=[NSMutableArray array];
     if(!_wearLog.count && s==Disconnected) return;
-    NSString *stamp=[NSDateFormatter localizedStringFromDate:NSDate.date dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterMediumStyle];
-    [_wearLog addObject:[NSString stringWithFormat:@"%@   ·   %s",stamp,label[s]]];
+    if(!_wearLog) _wearLog=[NSMutableArray array];
+    [_wearLog addObject:[XM6Event wear:s]];
     if(_wearLog.count>50) [_wearLog removeObjectAtIndex:0];
+    if(_page==WearPage) [self refreshHistory];
 }
 - (void)recordPower:(Detail)d {
     if(d.percent<0 || d.percent>100) return;
-    if(!self.batteryLog) self.batteryLog=[NSMutableArray array];
-    NSString *stamp=[NSDateFormatter localizedStringFromDate:NSDate.date dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterMediumStyle];
-    [_batteryLog addObject:[NSString stringWithFormat:@"%@   ·   %d%%   ·   %@",stamp,d.percent,chargeName(d.charge)]];
+    if(!_batteryLog) _batteryLog=[NSMutableArray array];
+    [_batteryLog addObject:[XM6Event power:d]];
     if(_batteryLog.count>50) [_batteryLog removeObjectAtIndex:0];
+    if(_page==BatteryPage) [self refreshHistory];
 }
-- (void)copyLog:(NSMenuItem *)sender {
-    NSArray *entries=sender.representedObject ?: _wearLog;
+- (NSMutableArray<XM6Event *> *)pageEntries {
+    return _page==BatteryPage ? _batteryLog : _page==WearPage ? _wearLog : nil;
+}
+- (void)refreshHistory {
+    NSArray *entries=self.pageEntries;
+    [_history showEntries:entries ?: @[] battery:_page==BatteryPage];
+    _logCopyButton.enabled=_clearEvents.enabled=entries.count>0;
+}
+- (void)copyLog:(NSButton *)sender {
+    NSArray *entries=self.pageEntries;
     if(!entries.count) return;
     [NSPasteboard.generalPasteboard clearContents];
-    [NSPasteboard.generalPasteboard setString:[entries componentsJoinedByString:@"\n"] forType:NSPasteboardTypeString];
+    [NSPasteboard.generalPasteboard setString:[[entries valueForKey:@"line"] componentsJoinedByString:@"\n"] forType:NSPasteboardTypeString];
+    sender.title=@"Copied";
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{ sender.title=@"Copy Log"; });
 }
-- (void)clearLog:(NSMenuItem *)sender { [(sender.representedObject ?: _wearLog) removeAllObjects]; }
-- (NSMenu *)logMenu:(NSMutableArray *)entries title:(NSString *)title {
-    NSMenu *events=[[NSMenu alloc] initWithTitle:title];
-    if(!entries.count) [events addItemWithTitle:@"Waiting for a change…" action:nil keyEquivalent:@""];
-    int visible=0;
-    for(NSString *entry in entries.reverseObjectEnumerator) {
-        if(visible++==12) break;
-        [events addItemWithTitle:entry action:nil keyEquivalent:@""];
-    }
-    if(entries.count) {
-        [events addItem:NSMenuItem.separatorItem];
-        NSString *copyTitle=[NSString stringWithFormat:@"Copy Log (%lu)",(unsigned long)entries.count];
-        NSMenuItem *copy=[events addItemWithTitle:copyTitle action:@selector(copyLog:) keyEquivalent:@""];
-        copy.target=self; copy.representedObject=entries;
-        NSMenuItem *clear=[events addItemWithTitle:@"Clear Log" action:@selector(clearLog:) keyEquivalent:@""];
-        clear.target=self; clear.representedObject=entries;
-    }
-    return events;
+- (void)clearLog:(id)sender {
+    (void)sender;
+    [self.pageEntries removeAllObjects];
+    [self refreshHistory];
 }
-- (void)showWearLog:(NSButton *)sender {
-    NSMenu *events=[self logMenu:_wearLog title:@"Wear Log"];
-    [events popUpMenuPositioningItem:nil atLocation:NSMakePoint(0,-2) inView:sender];
+- (XM6Page)logParent {
+    if(_page==WearPage || _page==BatteryPage) return _parentPage;
+    return _page==SoundPage ? SoundPage : SettingsPage;
 }
-- (void)addLog:(NSMutableArray *)entries title:(NSString *)title image:(NSString *)image to:(NSMenu *)menu {
-    NSMenuItem *log=[menu addItemWithTitle:title action:nil keyEquivalent:@""];
-    log.image=symbol(image,13);
-    [menu setSubmenu:[self logMenu:entries title:title] forItem:log];
+- (void)showWearLog:(id)sender {
+    (void)sender;
+    if(_page!=WearPage) [self navigate:WearPage parent:self.logParent];
 }
-- (void)options:(NSButton *)sender {
-    NSMenu *menu=[[NSMenu alloc] initWithTitle:@"XM6 Bar"];
-    NSString *finish=_shownFinish<0 ? @"Detecting finish…" : finishKey(_shownFinish) ? finishName(_shownFinish) : @"Unknown finish";
-    NSMenuItem *title=[menu addItemWithTitle:[NSString stringWithFormat:@"WH-1000XM6  ·  %@",finish] action:nil keyEquivalent:@""];
-    title.enabled=NO;
-    if(!_battery.hidden) {
-        NSMenuItem *info=[menu addItemWithTitle:[NSString stringWithFormat:@"%@  ·  %@",_power.stringValue,_wear.stringValue] action:nil keyEquivalent:@""];
-        info.enabled=NO;
-    }
-    [menu addItem:NSMenuItem.separatorItem];
-    [self addLog:_wearLog title:@"Wear Log" image:@"clock.arrow.circlepath" to:menu];
-    [self addLog:_batteryLog title:@"Battery Log" image:@"battery.75percent" to:menu];
-    NSMenuItem *photo=[menu addItemWithTitle:@"Headphone Photo" action:nil keyEquivalent:@""];
-    photo.image=symbol(@"photo",13);
-    NSMenu *choices=[[NSMenu alloc] initWithTitle:@"Headphone Photo"];
-    choices.autoenablesItems=NO;
+- (void)showBatteryLog:(id)sender {
+    (void)sender;
+    if(_page!=BatteryPage) [self navigate:BatteryPage parent:self.logParent];
+}
+- (void)showPhotos:(id)sender { (void)sender; [self navigate:PhotoPage parent:SettingsPage]; }
+- (void)options:(id)sender {
+    (void)sender;
+    [self navigate:_page==SoundPage ? SettingsPage : SoundPage parent:SoundPage];
+}
+- (void)backPage:(id)sender {
+    (void)sender;
+    if(_page!=SoundPage) [self navigate:_parentPage parent:SoundPage];
+}
+- (void)resetEQChoice:(id)sender {
+    [_editor resetBackAction:sender];
+    [self navigate:SettingsPage parent:SoundPage];
+}
+- (void)installSettingsRows {
+    SoundGroup *logs=rowGroup(_detailPane,42,2);
+    actionRow(logs,0,@"clock.arrow.circlepath",@"Wear Log",nil,YES,self,@selector(showWearLog:));
+    actionRow(logs,1,@"battery.75percent",@"Battery Log",nil,YES,self,@selector(showBatteryLog:));
+    BOOL reset=_editor.backAction!=EQBackAsk;
+    SoundGroup *prefs=rowGroup(_detailPane,136,reset?4:3);
+    int manual=manualPhoto(_shownFinish);
+    actionRow(prefs,0,@"photo",@"Headphone Photo",manual?finishName(manual):@"Automatic",YES,self,@selector(showPhotos:));
+    actionRow(prefs,1,@"doc.on.doc",@"Copy Status",nil,NO,self,@selector(copyStatus:));
+    actionRow(prefs,2,@"gearshape",@"Bluetooth Settings",nil,YES,self,@selector(openBluetooth:));
+    if(reset) actionRow(prefs,3,@"questionmark.bubble",@"Ask Before Leaving EQ",nil,NO,self,@selector(resetEQChoice:));
+    CGFloat base=NSMaxY(prefs.frame)+12;
+    NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
+    NSString *name=version ? [@"XM6 Bar " stringByAppendingString:version] : @"XM6 Bar";
+    textAt(_detailPane,name,NSMakeRect(26,base+7,166,19),12,NSFontWeightRegular,NSColor.secondaryLabelColor);
+    footerButton(_detailPane,@"Quit XM6 Bar",NSMakeRect(223,base,124,32),NSApp,@selector(terminate:));
+    [_detailPane setFrameSize:NSMakeSize(364,base+36)];
+}
+- (void)installPhotoRows {
     int selected=manualPhoto(_shownFinish);
-    for(NSNumber *number in @[@0,@1,@3,@5,@6,@8,@13]) {
-        int color=number.intValue;
-        if(color==1) [choices addItem:NSMenuItem.separatorItem];
-        NSString *name=color ? finishName(color) : finishKey(_shownFinish) ? @"Automatic" : @"Automatic (Black by default)";
-        NSMenuItem *choice=[choices addItemWithTitle:name action:@selector(pickPhoto:) keyEquivalent:@""];
-        choice.target=self; choice.tag=color; choice.enabled=_shownFinish>=0;
-        choice.representedObject=@(_shownFinish);
-        choice.state=(selected==color ? NSControlStateValueOn : NSControlStateValueOff);
-        if(color) {
-            NSString *key=finishKey(color);
-            NSURL *url=productPhoto(key);
-            NSImage *im=url ? [[NSImage alloc] initWithContentsOfURL:url] : nil;
-            im.size=NSMakeSize(22,22); choice.image=im;
+    NSString *autoName=finishKey(_shownFinish) ? finishName(_shownFinish) : @"Default Black";
+    SoundGroup *list=rowGroup(_detailPane,42,7);
+    int colors[]={0,1,3,5,6,8,13};
+    for(int i=0;i<7;i++) {
+        int code=colors[i];
+        if(code) {
+            NSImageView *photo=[[NSImageView alloc] initWithFrame:NSMakeRect(9,42*i+5,29,32)];
+            photo.imageScaling=NSImageScaleProportionallyUpOrDown;
+            photo.image=[[NSImage alloc] initWithContentsOfURL:productPhoto(finishKey(code))];
+            [photo setAccessibilityElement:NO]; [list addSubview:photo];
+        }
+        if(selected==code) {
+            NSImageView *check=iconAt(list,@"checkmark",42*i+11.5);
+            [check setFrameOrigin:NSMakePoint(301,42*i+11.5)];
+            check.contentTintColor=NSColor.controlAccentColor;
+        }
+        NSButton *row=actionRow(list,i,code?nil:@"wand.and.stars",code?finishName(code):@"Automatic",
+                                code ? nil : (selected==0 ? nil : autoName),NO,self,@selector(choosePhoto:));
+        row.tag=code; row.enabled=_shownFinish>=0;
+        if(selected==code) row.accessibilityValueDescription=@"Selected";
+    }
+    NSString *info=_shownFinish<0 ? @"Waiting for headphone details" :
+        !finishKey(_shownFinish) ? @"Black is the default for an unknown finish." :
+        [NSString stringWithFormat:@"Detected finish · %@",autoName];
+    NSTextField *foot=textAt(_detailPane,info,NSMakeRect(14,348,336,18),12,NSFontWeightRegular,NSColor.secondaryLabelColor);
+    foot.alignment=NSTextAlignmentCenter;
+    [_detailPane setFrameSize:NSMakeSize(364,370)];
+}
+- (void)choosePhoto:(NSButton *)sender {
+    if(_page!=PhotoPage || !sender.enabled || sender.window!=_detailPane.window) return;
+    [self selectPhoto:(int)sender.tag forFinish:_shownFinish];
+}
+- (void)navigate:(XM6Page)page parent:(XM6Page)parent {
+    if(_editor.prompt.superview) return;
+    BOOL changingPage=page!=_page;
+    BOOL returning=page==SoundPage || (_page!=SettingsPage && page==SettingsPage && _page!=SoundPage);
+    [_detailPane removeFromSuperview];
+    _detailPane=nil; _history=nil; _logCopyButton=nil; _clearEvents=nil;
+    _page=page; _parentPage=parent;
+    BOOL home=page==SoundPage;
+    _mainContent.hidden=!home;
+    _more.image=symbol(home?@"gearshape":@"xmark.circle.fill",home?16:17);
+    _more.toolTip=home?@"Settings":@"Close settings";
+    _more.accessibilityLabel=_more.toolTip;
+    if(!home) {
+        _detailPane=[[WearView alloc] initWithFrame:NSMakeRect(0,116,364,364)];
+        _detailPane.wantsLayer=YES;
+        [self.view addSubview:_detailPane];
+        NSButton *back=[NSButton buttonWithTitle:@"Back" image:symbol(@"chevron.left",12) target:self action:@selector(backPage:)];
+        back.frame=NSMakeRect(14,0,68,30); back.bordered=NO; [_detailPane addSubview:back];
+        NSString *title=page==SettingsPage ? @"Settings" : page==WearPage ? @"Wear Log" : page==BatteryPage ? @"Battery Log" : @"Headphone Photo";
+        NSTextField *heading=textAt(_detailPane,title,NSMakeRect(82,3,200,24),16,NSFontWeightSemibold,NSColor.labelColor);
+        heading.alignment=NSTextAlignmentCenter;
+        if(page==SettingsPage) [self installSettingsRows];
+        else if(page==PhotoPage) [self installPhotoRows];
+        else {
+            SoundGroup *box=groupAt(_detailPane,42,278,@[]);
+            _history=[[XM6History alloc] initWithFrame:box.bounds];
+            [box addSubview:_history];
+            _clearEvents=footerButton(_detailPane,@"Clear Log",NSMakeRect(17,331,105,32),self,@selector(clearLog:));
+            _clearEvents.hasDestructiveAction=YES;
+            _logCopyButton=footerButton(_detailPane,@"Copy Log",NSMakeRect(242,331,105,32),self,@selector(copyLog:));
+            [self refreshHistory];
         }
     }
-    [menu setSubmenu:choices forItem:photo];
-    if(_editor.backAction!=EQBackAsk) {
-        NSMenuItem *reset=[menu addItemWithTitle:@"Ask Before Leaving EQ" action:@selector(resetBackAction:) keyEquivalent:@""];
-        reset.target=_editor;
-        reset.image=symbol(@"questionmark.bubble",13);
-    }
-    NSMenuItem *copy=[menu addItemWithTitle:@"Copy Status" action:@selector(copyStatus:) keyEquivalent:@"c"];
-    copy.target=self; copy.image=symbol(@"doc.on.doc",13);
-    NSMenuItem *settings=[menu addItemWithTitle:@"Bluetooth Settings…" action:@selector(openBluetooth:) keyEquivalent:@""];
-    settings.target=self; settings.image=symbol(@"gearshape",13);
-    [menu addItem:NSMenuItem.separatorItem];
-    NSMenuItem *quit=[menu addItemWithTitle:@"Quit XM6 Bar" action:@selector(terminate:) keyEquivalent:@"q"];
-    quit.target=NSApp;
-    if([sender isKindOfClass:NSStatusBarButton.class]) {
-        [NSMenu popUpContextMenu:menu withEvent:NSApp.currentEvent forView:sender];
-    } else {
-        [menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(NSWidth(sender.bounds),NSMaxY(sender.bounds)+3) inView:sender];
-    }
+    [self layoutSections];
+    if(changingPage) {
+        [self.view scrollPoint:NSZeroPoint];
+        reveal(home?_mainContent:_detailPane,returning?-24:24,0);
+    } else fadeChange(_detailPane);
+    if(self.view.window.visible) NSAccessibilityPostNotification(self.view,NSAccessibilityLayoutChangedNotification);
 }
 - (void)openBluetooth:(id)sender {
     (void)sender;
     [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.BluetoothSettings"]];
 }
-- (void)pickPhoto:(NSMenuItem *)entry {
-    int code=[entry.representedObject intValue];
-    if(code!=_shownFinish || code<0 || (entry.tag && !finishKey((int)entry.tag))) return;
+- (void)selectPhoto:(int)tag forFinish:(int)code {
+    if(code!=_shownFinish || code<0 || (tag && !finishKey(tag))) return;
     NSString *key=overrideKey(code);
-    if(entry.tag==0) [photoDefaults() removeObjectForKey:key];
-    else [photoDefaults() setInteger:entry.tag forKey:key];
+    if(tag==0) [photoDefaults() removeObjectForKey:key];
+    else [photoDefaults() setInteger:tag forKey:key];
     _shownFinish=-1;
     [self updatePhoto:code];
     if(self.photoChanged) self.photoChanged();
@@ -617,6 +695,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     NSString *name=finishName(displayCode(code));
     _product.toolTip=finishKey(displayCode(code)) ? [NSString stringWithFormat:@"Sony WH-1000XM6 · %@",name] : @"Sony WH-1000XM6";
     [_product setAccessibilityLabel:_product.toolTip];
+    if(_page==PhotoPage || _page==SettingsPage) [self navigate:_page parent:_parentPage];
     WearView *v=(WearView *)self.view;
     v.needsDisplay=YES;
 }
@@ -642,12 +721,16 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     _battery.needsDisplay=YES;
     NSString *pct=d.percent<0 ? @"" : [NSString stringWithFormat:@"%d%%",d.percent];
     NSString *phrase=d.percent<0 ? @"Battery unavailable" : [NSString stringWithFormat:@"%@  ·  %@",pct,chargeName(d.charge)];
-    _power.toolTip=_battery.toolTip=@"See More for the Battery Log";
-    _power.accessibilityLabel=[@"Battery, " stringByAppendingString:phrase];
+    _power.toolTip=_battery.toolTip=@"Battery Log";
+    _batteryHistory.accessibilityValue=phrase;
+    [_power setAccessibilityElement:NO];
     NSMutableAttributedString *power=[[NSMutableAttributedString alloc] initWithString:phrase attributes:@{NSForegroundColorAttributeName:NSColor.secondaryLabelColor,NSFontAttributeName:[NSFont systemFontOfSize:13]}];
     if(pct.length) [power addAttributes:@{NSForegroundColorAttributeName:NSColor.labelColor,NSFontAttributeName:[NSFont systemFontOfSize:13 weight:NSFontWeightMedium]} range:NSMakeRange(0,pct.length)];
     _power.attributedStringValue=power;
     _power.frame=_battery.hidden ? NSMakeRect(120,49,226,21) : NSMakeRect(155,49,191,21);
+    CGFloat edge=NSMinX(_power.frame)+ceil(_power.intrinsicContentSize.width)+5;
+    _powerArrow.hidden=edge>337;
+    [_powerArrow setFrameOrigin:NSMakePoint(edge,53)];
 }
 - (void)refresh:(State)s detail:(Detail)d since:(double)started at:(NSDate *)read {
     (void)self.view;

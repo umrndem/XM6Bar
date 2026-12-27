@@ -260,13 +260,21 @@ static void serviceTimer(void) {
     popover=[[XM6Window alloc] initWithPanel:panel];
     configurePreview();
     popover.handleEscape=^BOOL{
+        if(panel.page!=SoundPage) { [panel backPage:nil]; return YES; }
         if(panel.editor.hidden) return NO;
         [panel.editor goBack:nil];
         return YES;
     };
     panel.volumeSlider.dragFinished=panel.levelSlider.dragFinished=^{ if(popover.shown) repaint(); };
     panel.sizeChanged=^(NSSize size){[popover fitContentSize:size];};
-    popover.visibility=^(BOOL visible){ panelOpen=visible; if(!visible) returnPreview(YES); [item.button highlight:visible]; };
+    popover.visibility=^(BOOL visible){
+        panelOpen=visible;
+        if(!visible) {
+            returnPreview(YES);
+            if(panel.page!=SoundPage) [panel navigate:SoundPage parent:SoundPage];
+        }
+        [item.button highlight:visible];
+    };
     service=CFMessagePortCreateLocal(NULL,SNAPSHOT_PORT,snapshot,NULL,NULL);
     if (service) {
         CFRunLoopSourceRef src=CFMessagePortCreateRunLoopSource(NULL,service,0);
@@ -305,9 +313,9 @@ static void serviceTimer(void) {
     serviceTimer();
     NSEvent *event=NSApp.currentEvent;
     if(event.type==NSEventTypeRightMouseUp || (event.modifierFlags & NSEventModifierFlagControl)) {
-        if(popover.shown) [popover close];
         [panel refresh:current detail:forDisplay(current) since:began at:observed];
-        [panel options:item.button];
+        if(panel.page!=SettingsPage) [panel navigate:SettingsPage parent:SoundPage];
+        if(!popover.shown) [popover present:item.button];
         return;
     }
     if(popover.shown) { [popover close]; return; }

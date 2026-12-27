@@ -46,18 +46,18 @@ Pair the headphones in **System Settings → Bluetooth** and allow XM6 Bar to us
 
 Both methods install into `~/Applications` without sudo. Setup downloads and verifies [six product photos from Sony](ASSETS.md). The app works offline afterward. It’s ad hoc signed and hasn’t been notarized by Apple. macOS may ask for approval.
 
-**Headphone color** is automatic. Black is the default photo until a recognized [finish code](ASSETS.md#how-automatic-selection-works) arrives. Choose **… → Headphone Photo** to override it.
+**Headphone color** is automatic. Black is the default photo until a recognized [finish code](ASSETS.md#how-automatic-selection-works) arrives. Choose **Settings → Headphone Photo** to override it.
 
 ## Demo
 
 <details>
 <summary>Play the silent demo here · 26 seconds</summary>
 
-![XM6 Bar switches between light and dark Liquid Glass, reports headset removal, adjusts ambient sound and previews EQ changes before asking whether to save](docs/media/demo.webp)
+![XM6 Bar switches between light and dark Liquid Glass, shows the Wear Log, adjusts ambient sound and previews EQ changes before asking whether to save](docs/media/demo.webp)
 
 </details>
 
-[Download the full HD video (MP4)](https://github.com/umrndem/XM6Bar/releases/download/v2.4/XM6Bar-demo.mp4) · [View on GitHub](docs/media/XM6Bar-demo.mp4)
+[Download the full HD video (MP4)](https://github.com/umrndem/XM6Bar/releases/download/v2.5/XM6Bar-demo.mp4) · [View on GitHub](docs/media/XM6Bar-demo.mp4)
 
 The screenshots and video show the native AppKit panel with sample readings. The menu bar, profile menu and pointer are simulated. The app follows your Mac’s appearance and Reduce Motion settings.
 
@@ -65,14 +65,22 @@ The screenshots and video show the native AppKit panel with sample readings. The
 
 My headphones sometimes kept playing after I took them off. Once, they were on my desk with both earcups facing up and still reporting **WORN**. I wrote a little Terminal log to catch the exact moment that changed. It grew into XM6 Bar.
 
-Click **WORN** or **NOT WORN**, then click the timer beside the photo to open the **Wear Log**. Right-click the menu bar item for the **Battery Log**. Each keeps up to 50 changes in memory. The wear label shows what the headphones report, including any false detections.
+Click the wear timer for the **Wear Log** or the battery percentage for the **Battery Log**. Both open inside the same panel and show the latest 50 changes, grouped by day. The wear label shows what the headphones report, including false detections.
+
+Click the **gear** or right-click the menu bar icon to open **Settings**. Use **Back** or **Escape** to return.
+
+<p align="center">
+  <a href="docs/media/settings.png"><img src="docs/media/settings.png" width="32%" alt="Settings inside the XM6 Bar panel"></a>
+  <a href="docs/media/wear-log.png"><img src="docs/media/wear-log.png" width="32%" alt="Wear Log showing headset removal and wear times"></a>
+  <a href="docs/media/battery-log.png"><img src="docs/media/battery-log.png" width="32%" alt="Battery Log with charge levels and times in light mode"></a>
+</p>
 
 ## Tuning the sound
 
 - Choose **Ambient** to adjust how much you hear around you or enable **Focus on Voice**.
 - In **Standard** listening mode, turn on **Equalizer** and open **Edit EQ**. Choose a starting point like Rock or Jazz, then drag any of the ten bands to hear the change live.
 - **Apply** keeps the confirmed EQ immediately. **Revert** restores your starting sound and keeps the editor open. **Save on Mac** stores a separate copy in one of five local slots.
-- With unsaved changes, **Back** or **Escape** offers **Save**, **Discard** or **Cancel**. Check **Don’t ask again** to remember Save or Discard on this Mac. Cancel keeps you in the editor. To bring back the question, choose **… → Ask Before Leaving EQ**.
+- With unsaved changes, **Back** or **Escape** offers **Save**, **Discard** or **Cancel**. Check **Don’t ask again** to remember Save or Discard on this Mac. Cancel keeps you in the editor. To bring back the question, choose **Settings → Ask Before Leaving EQ**.
 
 <details>
 <summary>See the save prompt</summary>

@@ -14,7 +14,7 @@ The small graph and **On XM6** use the ten gains from the current headset report
 
 The profile name is inferred only when all ten reported Custom gains match. A headset reporting Off or a built-in Sony preset keeps that identity even if its curve matches. The switch selects a preset without writing band data. The editor keeps the opening preset and curve separate from the preview. From a factory preset it first selects Custom and reads all ten saved bands before writing any gains. The switch to Custom can briefly be audible. Preview is unavailable for a preset that cannot be reselected or an incomplete starting curve.
 
-Apply becomes available when the current report matches the target preset and every gain. Back and Escape ask what to do with a draft. Save uses the same verified path as Apply. Discard and outside dismissal restore the old Custom gains before switching back to the original preset. Cancel stays in the editor. The “Don’t ask again” checkbox stores the selected Save or Discard action in macOS preferences. The More menu allows you to reset it. A disconnect or other controller turning EQ off cancels pending work. Previous Custom gives you an explicit recovery option for an interrupted band edit while the app is still running. No command is replayed automatically on reconnect.
+Apply becomes available when the current report matches the target preset and every gain. Back and Escape ask what to do with a draft. Save uses the same verified path as Apply. Discard and outside dismissal restore the old Custom gains before switching back to the original preset. Cancel stays in the editor. The “Don’t ask again” checkbox stores the selected Save or Discard action in macOS preferences. Choose Settings → Ask Before Leaving EQ to reset it. A disconnect or other controller turning EQ off cancels pending work. Previous Custom gives you an explicit recovery option for an interrupted band edit while the app is still running. No command is replayed automatically on reconnect.
 
 ## Terminal
 
@@ -25,7 +25,7 @@ Apply becomes available when the current report matches the target preset and ev
 ~/.local/bin/xm6 --demo    # Simulated events without headphones
 ```
 
-The log menus show the 12 newest entries. Copy Log includes up to 50. The charging flag distinguishes charging, idle, complete and unknown. [Sony’s charging guide](https://helpguide.sony.net/mdr/2984/v1/en/contents/TP1001856824.html) describes an approximate limit during use.
+The Wear Log and Battery Log update inside the panel. Each shows up to 50 changes, newest first, grouped by local date. Copy Log exports the entries in chronological order. The charging flag distinguishes charging, idle, complete and unknown. [Sony’s charging guide](https://helpguide.sony.net/mdr/2984/v1/en/contents/TP1001856824.html) describes an approximate limit during use.
 
 ## Build and test
 

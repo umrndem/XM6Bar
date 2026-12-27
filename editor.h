@@ -18,6 +18,7 @@
 - (void)previewFailed;
 @property NSButton *apply,*back,*reset;
 @property EQExitPrompt *prompt;
+@property(weak) NSView *promptHost;
 @property NSUserDefaults *backDefaults;
 @property BOOL selectingPreset;
 @property(copy) void (^promptVisible)(BOOL);
@@ -404,7 +405,7 @@
         _prompt.cancel.action=@selector(cancelExit:);
         _prompt.save.action=_prompt.discard.action=@selector(confirmExit:);
     }
-    [_prompt presentIn:self.superview ?: self];
+    [_prompt presentIn:_promptHost ?: self.superview ?: self];
     if(_promptVisible) _promptVisible(YES);
     [self updateControls];
     [self.window makeFirstResponder:NSApp.fullKeyboardAccessEnabled ? _prompt.cancel : nil];

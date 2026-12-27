@@ -24,7 +24,7 @@ The Bluetooth reader requests series and color over Sony MDR and checks for a fo
 | `08` | Olive Gray |
 | `0D` | Sandstone |
 
-Black is the default image while waiting for a reply, for `00` and for any unrecognized code. Those states stay unknown in the detected finish field. The menu bar and panel both follow **… → Headphone Photo**. A manual choice applies to that reported finish code on this Mac. Pick **Automatic** to clear it.
+Black is the default image while waiting for a reply, for `00` and for any unrecognized code. Those states stay unknown in the detected finish field. The menu bar and panel both follow **Settings → Headphone Photo**. A manual choice applies to that reported finish code on this Mac. Pick **Automatic** to clear it.
 
 Black was tested on hardware. Tests exercise all 256 color bytes using simulated replies and compare the six recognized choices against their expected photo files.
 

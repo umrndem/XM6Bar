@@ -198,6 +198,12 @@ int main(void) {
         assert(!prompt.superview && panel.editor.draft && !panel.editor.apply.enabled && pending==play);
         confirm(play,nil);
         assert(panel.editor.apply.enabled && [panel.editor.curve isEqualToData:rock]);
+        [panel options:nil]; [panel showWearLog:nil];
+        assert(panel.page==WearPage && panel.mainContent.hidden && preview && !pending);
+        [panel backPage:nil]; [panel backPage:nil];
+        assert(panel.page==SoundPage && !panel.mainContent.hidden && !panel.editor.hidden);
+        assert(panel.editor.apply.enabled && [panel.editor.curve isEqualToData:rock] && preview && !pending);
+        puts("PASS opening a log and returning preserves the confirmed EQ preview");
         [panel.editor goBack:nil];
         assert(prompt.superview && !prompt.remember.state && prompt.save.enabled);
         prompt.remember.state=NSControlStateValueOn;
