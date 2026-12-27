@@ -1,28 +1,14 @@
-# XM6 Bar
+![XM6 Bar — Sony WH-1000XM6 controls for the Mac menu bar](docs/media/xm6-bar.png)
 
-Control your **Sony WH-1000XM6** from the Mac menu bar. See when your headphones think you’re wearing them, switch noise modes and hear EQ edits as you drag.
+[Install](#install) · [Watch the 26-second demo](#demo) · [Why I built it](#why-i-built-it) · [Ask your agent](#ask-your-agent) · [Uninstall](#uninstall)
 
-[Install](#install) · [Ask your agent](#ask-your-agent) · [Watch the 26-second demo](#demo) · [Latest release](https://github.com/umrndem/XM6Bar/releases/latest) · [Uninstall](#uninstall)
+**XM6 Bar** lets you switch noise cancellation, hear ten-band EQ changes as you drag and check your battery without reaching for your phone. If music keeps playing when you take your headphones off, open the [wear log](#why-i-built-it) to see what the sensor reported.
 
-<p align="center">
-  <a href="docs/media/controls.png"><img src="docs/media/controls.png" width="32%" alt="XM6 Bar in dark mode showing wear, battery, noise cancellation and playback controls"></a>
-  <a href="docs/media/ambient.png"><img src="docs/media/ambient.png" width="32%" alt="Light mode showing Ambient level 16 of 20 and Focus on Voice enabled"></a>
-  <a href="docs/media/equalizer.png"><img src="docs/media/equalizer.png" width="32%" alt="Ten-band EQ preview with Jazz playing and Heavy as the original preset"></a>
-</p>
-
-Free and open source. Runs on Apple silicon and Intel Macs with macOS 13 or later. Uses native Liquid Glass on macOS 26 and later.
-
-## Ask your agent
-
-Copy this into a coding assistant with Terminal access on your Mac.
-
-```text
-Install XM6 Bar from https://github.com/umrndem/XM6Bar using its AGENTS.md. Prefer Homebrew if available. Verify login startup and the wear reading if my headphones are connected. Leave headphone settings unchanged and tell me how to uninstall.
-```
+Free and open source for Intel and Apple silicon Macs running macOS 13 or later. Uses native Liquid Glass on macOS 26 and later.
 
 ## Install
 
-### Homebrew
+With Homebrew, run
 
 ```sh
 brew install --cask umrndem/tap/xm6bar
@@ -40,6 +26,14 @@ curl -fsSL https://github.com/umrndem/XM6Bar/releases/latest/download/get.sh | /
 
 You can also [inspect the installer](package.sh) or [download the ZIP](https://github.com/umrndem/XM6Bar/releases/latest/download/XM6Bar.zip), unzip it in Downloads and run `~/Downloads/XM6Bar/install.sh`.
 
+### Ask your agent
+
+Copy this into a coding assistant with Terminal access on your Mac.
+
+```text
+Install XM6 Bar from https://github.com/umrndem/XM6Bar using its AGENTS.md. Prefer Homebrew if available. Verify login startup and the wear reading if my headphones are connected. Leave headphone settings unchanged and tell me how to uninstall.
+```
+
 ### First connection
 
 Pair the headphones in **System Settings → Bluetooth** and allow XM6 Bar to use Bluetooth when prompted. You can close Terminal. The app starts at login, appears when the headphones connect and hides when they disconnect.
@@ -50,6 +44,12 @@ Both methods install into `~/Applications` without sudo. Setup downloads and ver
 
 ## Demo
 
+<p align="center">
+  <a href="docs/media/controls.png"><img src="docs/media/controls.png" width="32%" alt="XM6 Bar in dark mode showing wear, battery, noise cancellation and sound controls"></a>
+  <a href="docs/media/ambient.png"><img src="docs/media/ambient.png" width="32%" alt="Ambient level 16 of 20 and Focus on Voice enabled"></a>
+  <a href="docs/media/equalizer.png"><img src="docs/media/equalizer.png" width="32%" alt="Ten-band EQ preview with Jazz playing and Heavy as the original preset"></a>
+</p>
+
 <details>
 <summary>Play the silent demo here · 26 seconds</summary>
 
@@ -57,13 +57,15 @@ Both methods install into `~/Applications` without sudo. Setup downloads and ver
 
 </details>
 
-[Download the full HD video (MP4)](https://github.com/umrndem/XM6Bar/releases/download/v2.5/XM6Bar-demo.mp4) · [View on GitHub](docs/media/XM6Bar-demo.mp4)
+[Download the full HD video (MP4)](https://github.com/umrndem/XM6Bar/releases/download/v2.5.1/XM6Bar-demo.mp4) · [View on GitHub](docs/media/XM6Bar-demo.mp4)
 
 The screenshots and video show the native AppKit panel with sample readings. The menu bar, profile menu and pointer are simulated. The app follows your Mac’s appearance and Reduce Motion settings.
 
 ## Why I built it
 
-My headphones sometimes kept playing after I took them off. Once, they were on my desk with both earcups facing up and still reporting **WORN**. I wrote a little Terminal log to catch the exact moment that changed. It grew into XM6 Bar.
+My XM6s were on my desk, both earcups facing up, and the music was still playing. Had my Mac missed a pause command, or did the headphones still think I was wearing them?
+
+I wrote a Terminal tool to read the sensor. It said **WORN**. I added timestamps to see how long it took to change, then moved the readout to the menu bar. That became XM6 Bar.
 
 Click the wear timer for the **Wear Log** or the battery percentage for the **Battery Log**. Both open inside the same panel and show the latest 50 changes, grouped by day. The wear label shows what the headphones report, including false detections.
 
