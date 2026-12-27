@@ -13,6 +13,7 @@ static State decode(const UInt8 *p, NSUInteger n) {
 }
 #include "frame.h"
 #include "requests.h"
+#include "discovery.h"
 @interface Monitor : NSObject<IOBluetoothRFCOMMChannelDelegate>
 @property (strong) IOBluetoothRFCOMMChannel *channel;
 @property (strong) NSMutableData *fragment;
@@ -125,11 +126,7 @@ static State decode(const UInt8 *p, NSUInteger n) {
 @end
 
 static IOBluetoothDevice *connectedXM6(void) {
-    for (IOBluetoothDevice *d in [IOBluetoothDevice pairedDevices]) {
-        NSString *name=d.name.uppercaseString;
-        if (([name isEqualToString:@"WH-1000XM6"] || [name isEqualToString:@"XM6"]) && d.isConnected) return d;
-    }
-    return nil;
+    return xm6FromPaired([IOBluetoothDevice pairedDevices]);
 }
 static void watch(IOBluetoothDevice *device) {
     const UInt8 bytes[]={0x95,0x6c,0x7b,0x26,0xd4,0x9a,0x4b,0xa8,0xb0,0x3f,0xb1,0x7d,0x39,0x3c,0xb6,0xe2};

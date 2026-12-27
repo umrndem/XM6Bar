@@ -1,0 +1,2 @@
+# Homebrew and source downloads only need the build inputs.
+docs/media export-ignore

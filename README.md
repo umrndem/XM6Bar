@@ -18,13 +18,23 @@ The [Homebrew tap](https://github.com/umrndem/homebrew-tap) builds the app local
 
 ### Direct download
 
-For a prebuilt copy without developer tools, run this in Terminal.
+Homebrew builds locally. The prebuilt app is ad hoc signed and lacks Apple notarization, so Gatekeeper may block it. If that happens, use the Homebrew build and leave macOS security settings enabled.
+
+Without developer tools, paste this block into Terminal. It checks the versioned installer before running it. The installer verifies the ZIP before extraction.
 
 ```sh
-curl -fsSL https://github.com/umrndem/XM6Bar/releases/latest/download/get.sh | /bin/zsh -f
+(
+  set -e
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  cd "$tmp"
+  curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/umrndem/XM6Bar/releases/download/v2.6/get.sh -o get.sh
+  echo 'ae591eba2aec7515b2ce9cd7e57c91da83a33d22fab9f10622ed2234ab84df44  get.sh' | shasum -a 256 -c -
+  /bin/zsh -f get.sh
+)
 ```
 
-You can also [inspect the installer](package.sh) or [download the ZIP](https://github.com/umrndem/XM6Bar/releases/latest/download/XM6Bar.zip), unzip it in Downloads and run `~/Downloads/XM6Bar/install.sh`.
+[Inspect the installer](package.sh) · [Download the ZIP](https://github.com/umrndem/XM6Bar/releases/download/v2.6/XM6Bar.zip)
 
 ### Ask your agent
 
@@ -38,7 +48,9 @@ Install XM6 Bar from https://github.com/umrndem/XM6Bar using its AGENTS.md. Pref
 
 Pair the headphones in **System Settings → Bluetooth** and allow XM6 Bar to use Bluetooth when prompted. You can close Terminal. The app starts at login, appears when the headphones connect and hides when they disconnect.
 
-Both methods install into `~/Applications` without sudo. Setup downloads and verifies [six product photos from Sony](ASSETS.md). The app works offline afterward. It’s ad hoc signed and hasn’t been notarized by Apple. macOS may ask for approval.
+**Renamed your headphones?** XM6 Bar recognizes the Bluetooth product ID even with a custom name. If macOS has no product ID cached, it falls back to the names `WH-1000XM6` or `XM6`. Reopen XM6 Bar for connection help. If access is denied, enable XM6 Bar in **System Settings → Privacy & Security → Bluetooth**.
+
+Both methods install into `~/Applications` without sudo. Setup retrieves [six Sony photos](ASSETS.md) automatically, using a headphones symbol for any missing or unverified image. The app works offline. The Terminal viewer reads only the current wear or connection state.
 
 **Headphone color** is automatic. Black is the default photo until a recognized [finish code](ASSETS.md#how-automatic-selection-works) arrives. Choose **Settings → Headphone Photo** to override it.
 
@@ -114,7 +126,7 @@ For a direct or source install, run
 ~/.local/bin/uninstall-XM6Bar
 ```
 
-Both remove the app, login service and Terminal tools. Your saved EQ profiles stay on your Mac.
+Both remove the app, login service and Terminal tools. Your saved EQ profiles and cached photos stay on your Mac.
 
 [Terminal commands, builds and protocol credits](DEVELOPMENT.md) · [Report an issue](https://github.com/umrndem/XM6Bar/issues) · [MIT license for code](LICENSE)
 

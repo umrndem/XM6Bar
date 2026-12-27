@@ -2,7 +2,7 @@
 
 ## How it works
 
-The app connects to the Sony control service over Bluetooth RFCOMM on a Mac that is already paired. The Bluetooth name must be WH-1000XM6 or XM6. It listens for wear events, checks periodically for missed changes and drops the wear reading after 3.5 seconds without a report. Each connection has its own session identifier. The app discards replies and queued changes from previous connections. Its local status port only answers read requests. The Terminal viewer shares that connection.
+The app connects to the Sony control service over Bluetooth RFCOMM on a Mac that is already paired. The reader prefers a connected device with the WH-1000XM6 Bluetooth Device ID (Sony 054C, product 0F8A). If the ID is incomplete, it accepts the exact names WH-1000XM6 or XM6 unless an available ID conflicts. The Sony control service is still required. It listens for wear events, checks periodically for missed changes and drops the wear reading after 3.5 seconds without a report. Each connection has its own session identifier. The app discards replies and queued changes from previous connections. Its local status port only returns the one-byte wear or connection state. Detailed snapshots are compiled only in offline tests. The Terminal viewer shares that connection.
 
 Controls stay disabled until the headset reports the corresponding setting. The app checks each change against a notification or a fresh reading. A transport acknowledgement alone does not count. Some firmware gives an ambiguous response for ANC versus Off. In that case the selector can remain unselected. Background Music and its room selector require a positive availability response. If a feature is unavailable, try Standard mode or check the setting in Sound Connect.
 
@@ -38,11 +38,11 @@ make test check-menu
 
 The tests use simulated Bluetooth frames, mock devices and offline rendering. Session tests cover replies arriving after a reconnect, stalled commands and stale status. Window tests exercise menu focus, dismissal, short displays and multiple monitors. They do not alter a headset. The optional test_glass.m program presents a temporary panel with sample values. The installed app is in ~/Applications. Run build/inspect to see its current status. If you quit the service, open the app again or run `launchctl kickstart gui/$(id -u)/local.xm6.wear.menu`.
 
-The first build needs Internet access to download six [Sony product photos](ASSETS.md). The build verifies each file against `photos/SHA256SUMS` and generates the app icon locally. The installed app works offline.
+Builds and tests work offline. The installer reuses verified [Sony product photos](ASSETS.md) and tries to fetch missing finishes. The app renders an SF Symbol if a file is unavailable.
 
 ## Package a release
 
-Run `./package.sh` to test the app and build a universal archive for Apple silicon and Intel Macs. Upload `XM6Bar.zip`, `XM6Bar.zip.sha256` and `get.sh` from `dist/` to the matching GitHub release along with the demo MP4. Pin the corresponding source commit and the SHA-256 of its GitHub archive in the [Homebrew cask](https://github.com/umrndem/homebrew-tap/blob/main/Casks/xm6bar.rb). The download script verifies the archive checksum before installation. The release installer fetches the photos and generates the icon just as a source build does. The binaries use ad hoc signing and have no Apple notarization.
+Run `./package.sh` to test the app and build a universal archive for Apple silicon and Intel Macs. Upload `XM6Bar.zip`, `XM6Bar.zip.sha256` and `get.sh` from `dist/` to the matching GitHub release along with the demo MP4. Pin the corresponding source commit and the SHA-256 of its GitHub archive in the [Homebrew cask](https://github.com/umrndem/homebrew-tap/blob/main/Casks/xm6bar.rb). The download script verifies the archive checksum before installation. Publish the new version and get.sh digest in the README. The installer leaves the signed bundle intact and stores photos outside it. The binaries use ad hoc signing and have no Apple notarization.
 
 ## Protocol references
 

@@ -34,6 +34,13 @@ int main(void) {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+        assert(accessBlocked(CBManagerAuthorizationDenied));
+        assert(accessBlocked(CBManagerAuthorizationRestricted));
+        assert(!accessBlocked(CBManagerAuthorizationAllowedAlways));
+        assert(!accessBlocked(CBManagerAuthorizationNotDetermined));
+        assert(snapshot(NULL,3,NULL,NULL)==NULL);
+        NSData *one=CFBridgingRelease(snapshot(NULL,1,NULL,NULL));
+        assert(one.length==1 && *(const UInt8 *)one.bytes==Disconnected);
         SessionItem *bar=[SessionItem new];
         bar.button=[NSButton new]; item=(NSStatusItem *)bar;
         panel=[WearPanel new]; (void)panel.view;

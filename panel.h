@@ -31,23 +31,10 @@ static int displayCode(int code) {
     int manual=manualPhoto(code);
     return manual ? manual : code;
 }
-static NSURL *productPhoto(NSString *key) {
-    // Use Sony's Black photo until the headset reports a known finish.
-    if(!key) key=@"black";
-#ifdef XM6_TEST_PANEL
-    NSString *path=[@"build/XM6 Bar.app/Contents/Resources/Finishes" stringByAppendingPathComponent:[key stringByAppendingPathExtension:@"png"]];
-    return [NSFileManager.defaultManager isReadableFileAtPath:path] ? [NSURL fileURLWithPath:path] : nil;
-#else
-    return [NSBundle.mainBundle URLForResource:key withExtension:@"png" subdirectory:@"Finishes"];
-#endif
-}
-static NSURL *photoURL(int code) {
-    return productPhoto(finishKey(displayCode(code)));
-}
+#include "artwork.h"
 static NSImage *finishPhoto(int choice) {
-    NSURL *url=productPhoto(finishKey(choice));
-    NSImage *source=url ? [[NSImage alloc] initWithContentsOfURL:url] : nil;
-    if(!source.isValid) return nil;
+    NSImage *source=originalPhoto(choice);
+    if(!source) return symbol(@"headphones",72);
     if(choice!=0x0d) return source;
     // Sony's 800 px Sandstone canvas places the silhouette 37 px left of
     // the other five finishes. Translate only the artwork, at any size.
@@ -59,7 +46,7 @@ static NSImage *finishPhoto(int choice) {
 }
 static NSImage *menuPhoto(int choice) {
     NSImage *source=finishPhoto(choice);
-    if(!source) return nil;
+    if(!source || source.isTemplate) return symbol(@"headphones",15);
     NSImage *photo=[NSImage imageWithSize:NSMakeSize(18,20) flipped:NO drawingHandler:^BOOL(NSRect rect) {
         [NSGraphicsContext saveGraphicsState];
         NSGraphicsContext.currentContext.imageInterpolation=NSImageInterpolationHigh;

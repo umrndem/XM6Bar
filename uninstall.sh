@@ -72,4 +72,4 @@ fi
 rm -f "$agent" "$cli"
 rm -rf "$app"
 rm -f "$remover"
-print -r -- 'XM6 Bar removed. Preferences and custom headphone photos were kept.'
+print -r -- 'XM6 Bar removed. Saved profiles, preferences and cached headphone photos were kept.'

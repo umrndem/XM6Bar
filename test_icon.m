@@ -70,8 +70,12 @@ int main(void) {
         bar.button.imagePosition=NSImageLeft;
         item=(NSStatusItem *)bar;
         show(Connecting);
-        assert(bar.button.image && !bar.button.image.isTemplate);
-        assert([photoURL(0).lastPathComponent isEqualToString:@"black.png"]);
+        assert(bar.button.image && bar.button.image.isTemplate==!originalPhoto(0));
+        simulateOfflinePhotos=YES;
+        assert(menuPhoto(1).isTemplate && finishPhoto(13).isTemplate);
+        assert(!validPhotoBytes([@"bogus" dataUsingEncoding:NSUTF8StringEncoding],@"black.png",@"bad"));
+        simulateOfflinePhotos=NO;
+        assert([photoFilename(0) isEqualToString:@"black.png"]);
         NSMutableArray<NSImage *> *icons=[NSMutableArray array];
         // A separate fixture catches swapped photos even if names and paths
         // are internally consistent. Exercise every possible final byte.
@@ -84,7 +88,7 @@ int main(void) {
             NSString *key=expected[@(i)];
             assert(key ? [finishKey(i) isEqual:key] : finishKey(i)==nil);
             NSString *filename=[(key ?: @"black") stringByAppendingPathExtension:@"png"];
-            assert([photoURL(i).lastPathComponent isEqual:filename]);
+            assert([photoFilename(i) isEqual:filename]);
             if(!key) assert([finishName(i) isEqual:@"Unknown"]);
         }
         UInt8 malformed[]={5,3,0x30,5,0};
@@ -99,8 +103,14 @@ int main(void) {
             show(Worn);
             NSImage *icon=bar.button.image;
             NSString *original=[@"photos" stringByAppendingPathComponent:[finishKey(sound.finish) stringByAppendingPathExtension:@"png"]];
-            NSData *bundled=[NSData dataWithContentsOfURL:photoURL(sound.finish)];
-            assert([bundled isEqualToData:[NSData dataWithContentsOfFile:original]]);
+            NSData *photo=[NSData dataWithContentsOfFile:original];
+            if(!originalPhoto(sound.finish)) {
+                assert(icon && icon.isTemplate);
+                show(Removed);
+                continue;
+            }
+            assert(photo.length);
+            assert(!validPhotoBytes(photo,@"other.png",[NSString stringWithContentsOfFile:@"photos/SHA256SUMS" encoding:NSUTF8StringEncoding error:nil]));
             assert(bar.visible && [bar.button.title.uppercaseString isEqualToString:@"WORN"]);
             assert(icon && !icon.isTemplate && ![icons containsObject:icon]);
             assert(icon.size.width>0 && icon.size.width<=26 && icon.size.height>0 && icon.size.height<=26);
@@ -110,6 +120,12 @@ int main(void) {
             show(Removed);
             assert(bar.visible && [bar.button.title.uppercaseString isEqualToString:@"NOT WORN"]);
             assert(bar.button.image==icon);
+        }
+        if(icons.count!=finishes.count) {
+            show(Disconnected);
+            assert(!bar.visible);
+            puts("PASS offline and partial artwork fallback");
+            return 0;
         }
         NSSize header=NSMakeSize(104,104),picker=NSMakeSize(29,29);
         NSImage *black=finishPhoto(1);

@@ -7,32 +7,21 @@ mkdir -p dist
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/XM6Bar.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 folder="$tmp/XM6Bar"
-app='build/XM6 Bar.app'
-mkdir -p "$folder/payload/Contents/MacOS" "$folder/payload/Contents/_CodeSignature" "$folder/photos"
-cp "$app/Contents/MacOS/XM6Bar" "$folder/payload/Contents/MacOS/"
-cp "$app/Contents/Info.plist" "$folder/payload/Contents/"
-cp "$app/Contents/_CodeSignature/CodeResources" "$folder/payload/Contents/_CodeSignature/"
-cp xm6 install.sh uninstall.sh fetch-photos.sh LICENSE README.md DEVELOPMENT.md ASSETS.md "$folder/"
+app="$folder/XM6 Bar.app"
+mkdir -p "$folder/photos"
+ditto 'build/XM6 Bar.app' "$app"
+cp xm6 install.sh uninstall.sh fetch-photos.sh LICENSE DEVELOPMENT.md ASSETS.md "$folder/"
+printf '%s\n' 'XM6 Bar • macOS 13 or later' 'In Terminal, run ./install.sh from this folder. No sudo is needed.' 'See https://github.com/umrndem/XM6Bar for setup and removal.' > "$folder/README.txt"
 cp photos/SHA256SUMS "$folder/photos/"
-shasum -a 256 < "$app/Contents/Resources/AppIcon.icns" | cut -d' ' -f1 > "$folder/icon.sha256"
-# A compiled helper lets the installer render the icon without developer tools.
-for arch in arm64 x86_64; do
-    xcrun swiftc -target "${arch}-apple-macosx13.0" -O -module-name XM6BarIcon make_icon.swift -o "$tmp/icon-$arch"
-done
-lipo -create "$tmp/icon-arm64" "$tmp/icon-x86_64" -output "$folder/icon-tool"
-codesign --force --sign - --identifier local.xm6.bar.icon "$folder/icon-tool"
-for color in black silver blue pink olive sandstone; do
-    cmp "photos/$color.png" "$app/Contents/Resources/Finishes/$color.png"
-done
-codesign --verify --strict "$app"
-codesign --verify --strict "$folder/xm6"
-codesign --verify --strict "$folder/icon-tool"
-for executable in "$folder/payload/Contents/MacOS/XM6Bar" "$folder/xm6" "$folder/icon-tool"; do
+cmp photos/SHA256SUMS "$app/Contents/Resources/SHA256SUMS"
+codesign --verify --all-architectures --strict -R '=identifier "local.xm6.wear.menu"' "$app"
+codesign --verify --all-architectures --strict -R '=identifier "local.xm6.wearmonitor"' "$folder/xm6"
+for executable in "$app/Contents/MacOS/XM6Bar" "$folder/xm6"; do
     archs=" $(lipo -archs "$executable") "
     [[ "$archs" == *" arm64 "* && "$archs" == *" x86_64 "* ]] || { echo "Universal build required" >&2; exit 1; }
 done
-(cd "$folder" && shasum -a 256 payload/Contents/{MacOS/XM6Bar,Info.plist,_CodeSignature/CodeResources} \
-    xm6 icon-tool icon.sha256 fetch-photos.sh photos/SHA256SUMS > PAYLOAD.sha256)
+(cd "$folder" && shasum -a 256 'XM6 Bar.app'/Contents/**/*(.) \
+    xm6 install.sh uninstall.sh fetch-photos.sh photos/SHA256SUMS > PAYLOAD.sha256)
 ditto -c -k --norsrc --noextattr --keepParent "$folder" "$tmp/XM6Bar.zip"
 mv "$tmp/XM6Bar.zip" dist/
 cd dist
@@ -47,7 +36,8 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/XM6Bar.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
-curl -q -fLsS --proto '=https' --proto-redir '=https' "https://github.com/umrndem/XM6Bar/releases/download/v$version/XM6Bar.zip" -o XM6Bar.zip
+curl -q -fLsS --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 \
+    "https://github.com/umrndem/XM6Bar/releases/download/v$version/XM6Bar.zip" -o XM6Bar.zip
 printf '%s  XM6Bar.zip\n' "$expected" | shasum -a 256 -c -
 ditto -x -k XM6Bar.zip .
 ./XM6Bar/install.sh

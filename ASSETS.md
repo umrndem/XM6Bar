@@ -1,6 +1,6 @@
 # WH-1000XM6 product photos
 
-The installer and source build fetch six original photos directly from Sony. This repository includes screenshots and a demo showing those photos within the app interface.
+Setup tries to fetch six original photos directly from Sony. Compiling and running the app work offline. This repository includes screenshots and a demo showing those photos within the app interface.
 
 - [Black](https://sony.scene7.com/is/image/sonyglobalsolutions/WH1000XM6_Primary_image_Black?fmt=png-alpha&wid=800)
 - [Platinum Silver](https://sony.scene7.com/is/image/sonyglobalsolutions/WH1000XM6_Primary_image_Platinum_Silver?fmt=png-alpha&wid=800)
@@ -9,7 +9,7 @@ The installer and source build fetch six original photos directly from Sony. Thi
 - [Olive Gray](https://sony.scene7.com/is/image/sonyglobalsolutions/WH1000XM6_Primary_image_Olive_Gray?fmt=png-alpha&wid=800)
 - [Sandstone](https://sony.scene7.com/is/image/sonyglobalsolutions/WH-1000XM6_Primary_image_Sandstone?fmt=png-alpha&wid=800)
 
-Both the installer and the build verify each PNG against `photos/SHA256SUMS`, copy the originals into the app unchanged and generate the app icon locally from the Black photo.
+Setup verifies each PNG against `photos/SHA256SUMS` and caches available originals in `~/Library/Application Support/XM6 Bar/Finishes`. XM6 Bar checks the bytes against its bundled manifest before displaying them. A missing or changed photo gets a system headphones symbol. The Finder icon is built locally from original vector artwork.
 
 Sony’s 800-pixel Sandstone photo has more transparent padding on the right. XM6 Bar shifts the artwork 37 source pixels to the right when drawing it in the panel, photo picker and menu bar. The original PNG stays unchanged.
 

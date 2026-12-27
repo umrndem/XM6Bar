@@ -51,7 +51,9 @@ static NSRect xm6PanelFrame(NSRect anchor, NSRect available, NSSize size) {
     _viewport=[[XM6Viewport alloc] initWithFrame:body.bounds];
     _viewport.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
     _viewport.autoresizesSubviews=NO;
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 140000
     _viewport.clipsToBounds=YES;
+#endif
     [_viewport addSubview:body];
     self.opaque=NO;
     self.backgroundColor=NSColor.clearColor;

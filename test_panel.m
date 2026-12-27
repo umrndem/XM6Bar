@@ -75,7 +75,7 @@ int main(void) {
         [panel refresh:Worn detail:fresh() since:now()-318 at:NSDate.date];
         assert(click==3 && panel.noise.selectedSegment==0 && panel.eq.selectedTag==0x30);
         draw(@"build/dark.png",NSAppearanceNameDarkAqua);
-        assert(panel.product.image && !panel.product.image.isTemplate);
+        assert(panel.product.image && panel.product.image.isTemplate==!originalPhoto(panel.shownFinish));
         draw(@"build/black-light.png",NSAppearanceNameAqua);
         panel.pause.state=NSControlStateValueOff;
         [panel changed:panel.pause]; assert(click==4 && key==ChangePause && val==0);
@@ -157,14 +157,14 @@ int main(void) {
             product[3]=c.unsignedCharValue;
             assert(acceptDetail(&sound,product,4));
             [panel refresh:Removed detail:fresh() since:now()-6 at:NSDate.date];
-            assert(panel.shownFinish==c.intValue && panel.product.image && !panel.product.image.isTemplate);
+            assert(panel.shownFinish==c.intValue && panel.product.image && panel.product.image.isTemplate==!originalPhoto(panel.shownFinish));
             assert([panel.product.toolTip containsString:finishName(c.intValue)]);
             if(c.intValue<16) draw([NSString stringWithFormat:@"build/%@.png",finishKey(c.intValue)],NSAppearanceNameDarkAqua);
         }
         product[3]=0xfe;
         assert(acceptDetail(&sound,product,4));
         [panel refresh:Removed detail:fresh() since:now()-6 at:NSDate.date];
-        assert(panel.shownFinish==0xfe && [photoURL(0xfe).lastPathComponent isEqualToString:@"black.png"]);
+        assert(panel.shownFinish==0xfe && [photoFilename(0xfe) isEqualToString:@"black.png"]);
         assert([panel.product.toolTip isEqualToString:@"Sony WH-1000XM6"]);
         [panel selectPhoto:13 forFinish:0xfe];
         assert(displayCode(0xfe)==13 && [panel.product.toolTip containsString:@"Sandstone"]);

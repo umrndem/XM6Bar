@@ -1,4 +1,5 @@
 #import <AppKit/AppKit.h>
+#import <CoreBluetooth/CoreBluetooth.h>
 #include <stdatomic.h>
 #include "share.h"
 #include "panel.h"
@@ -206,6 +207,10 @@ static CFDataRef snapshot(CFMessagePortRef port, SInt32 msg, CFDataRef data, voi
     (void)port; (void)data; (void)ctx;
     UInt8 s=(live(current) && now()-lastRead>3.5) ? Waiting : current;
     if(msg==1) return CFDataCreate(NULL,&s,1);
+#ifndef XM6_TEST_PANEL
+    return NULL;
+#else
+    // Only offline UI tests use the detailed inspection snapshot.
     if(msg!=2) return NULL;
     Detail d=forDisplay(s);
     NSMutableArray *steps=[NSMutableArray array];
@@ -223,9 +228,10 @@ static CFDataRef snapshot(CFMessagePortRef port, SInt32 msg, CFDataRef data, voi
         @"recoveryAvailable":@(panel.editor.recoveryCurve!=nil),
         @"power":chargeName(d.charge),@"mode":noiseName(d.mode),
         @"finishCode":@(d.finish),@"photoOverride":@(manualPhoto(d.finish)!=0),
-        @"finish":finishName(d.finish),@"photo":@(item.visible && photoURL(d.finish)!=nil),@"ambient":@(d.level),@"focus":@(d.voice),@"pause":@(d.pause),
+        @"finish":finishName(d.finish),@"photo":@(item.visible && originalPhoto(displayCode(d.finish))!=nil),@"ambient":@(d.level),@"focus":@(d.voice),@"pause":@(d.pause),
         @"time":(observed && live(s) ? shortTime(observed) : @"")};
     return CFBridgingRetain([NSJSONSerialization dataWithJSONObject:response options:0 error:NULL]);
+#endif
 }
 static void serviceTimer(void) {
     if(live(current) && now()-lastRead>3.5) { show(Waiting); return; }
@@ -240,6 +246,7 @@ static void serviceTimer(void) {
     if(!sameSettings(rendered,fresh())) repaint();
     else if(popover.shown) [panel refreshClock:current since:began at:observed];
 }
+#include "connection.h"
 @interface WearApp : NSObject<NSApplicationDelegate>
 @end
 @implementation WearApp
@@ -284,6 +291,8 @@ static void serviceTimer(void) {
     NSTimer *timer=[NSTimer timerWithTimeInterval:.75 repeats:YES block:^(NSTimer *t) {
         (void)t;
         serviceTimer();
+        // A denial should never leave a completely invisible background app.
+        if(!live(current)) checkBluetoothAccess();
     }];
     timer.tolerance=.15;
     [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
@@ -302,6 +311,12 @@ static void serviceTimer(void) {
             [wakePort invalidate];
         }
     }];
+}
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible {
+    (void)app; (void)visible;
+    if(!item.visible) showConnectionHelp(CBManager.authorization);
+    else if(!popover.shown) [popover present:item.button];
+    return NO;
 }
 - (void)wake:(NSNotification *)note {
     (void)note;

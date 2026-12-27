@@ -8,11 +8,15 @@ umask 077
 fail() { print -ru2 -- "XM6 Bar: $*"; exit 1; }
 (( $# == 0 )) || fail 'Usage: ./install.sh'
 (( EUID != 0 )) || fail 'Run as the signed-in user without sudo.'
+(( $(sw_vers -productVersion | cut -d . -f 1) >= 13 )) || fail 'XM6 Bar requires macOS 13 or later.'
 [[ "$HOME" == /* && "$HOME" != / && -d "$HOME" && -O "$HOME" ]] || fail 'Invalid home folder.'
 base="${0:A:h}"
-sourceApp="$base/XM6 Bar.app"
-[[ -d "$sourceApp" ]] || sourceApp="$base/build/XM6 Bar.app"
-if [[ -d "$base/payload" ]]; then sourceApp="$base/payload"; fi
+if [[ -e "$base/PAYLOAD.sha256" || -d "$base/XM6 Bar.app" ]]; then
+    (cd "$base" && shasum -a 256 -c PAYLOAD.sha256) || fail 'Release checksum verification failed.'
+    sourceApp="$base/XM6 Bar.app"
+else
+    sourceApp="$base/build/XM6 Bar.app"
+fi
 label=local.xm6.wear.menu
 domain="gui/$EUID"
 service="$domain/$label"
@@ -33,8 +37,8 @@ verifyCode() {
     [[ -f "$1/Contents/MacOS/XM6Bar" && -x "$1/Contents/MacOS/XM6Bar" &&
        ! -L "$1/Contents/MacOS/XM6Bar" &&
        "$(plutil -extract CFBundleExecutable raw "$1/Contents/Info.plist")" == XM6Bar ]] &&
-    codesign --verify --strict -R '=identifier "local.xm6.wear.menu"' "$1" &&
-    codesign --verify --strict -R '=identifier "local.xm6.wearmonitor"' "$2" ||
+    codesign --verify --all-architectures --strict -R '=identifier "local.xm6.wear.menu"' "$1" &&
+    codesign --verify --all-architectures --strict -R '=identifier "local.xm6.wearmonitor"' "$2" ||
         fail 'Application or command signature check failed.'
 }
 
@@ -88,20 +92,6 @@ trap 'exit 129' HUP
 work="$(mktemp -d "$HOME/.xm6bar.XXXXXXXX")"
 staged=("$work/XM6 Bar.app" "$work/xm6" "$work/uninstall-XM6Bar" "$work/$label.plist")
 ditto "$sourceApp" "${staged[1]}"
-if [[ "$sourceApp" == "$base/payload" ]]; then
-    (cd "$base" && shasum -a 256 -c PAYLOAD.sha256) || fail 'Release checksum verification failed.'
-    codesign --verify --strict -R '=identifier "local.xm6.bar.icon"' "$base/icon-tool"
-    "$base/fetch-photos.sh" "$work/photos"
-    resources="${staged[1]}/Contents/Resources"
-    mkdir "$resources"
-    (cd "$work" && "$base/icon-tool" AppIcon.iconset && iconutil -c icns AppIcon.iconset -o "$resources/AppIcon.icns")
-    mv "$work/photos" "$resources/Finishes"
-    # macOS versions can encode the same icon differently. Seal the local
-    # rendering if its bytes differ from those on the release build machine.
-    if [[ "$(shasum -a 256 < "$resources/AppIcon.icns" | cut -d' ' -f1)" != "$(<"$base/icon.sha256")" ]]; then
-        codesign --force --sign - "${staged[1]}"
-    fi
-fi
 install -m 700 "$base/xm6" "${staged[2]}"
 install -m 700 "$base/uninstall.sh" "${staged[3]}"
 verifyCode "${staged[1]}" "${staged[2]}"
@@ -122,6 +112,13 @@ chmod 600 "$plist"
 mkdir -p "${app:h}" "${cli:h}" "${agent:h}"
 loaded="$(/bin/zsh -f "${staged[3]}" --check-only)"
 [[ "$loaded" == 0 || "$loaded" == 1 ]] || fail 'Destination check failed.'
+# Keep the app sealed. Reuse verified artwork from an older installation before
+# replacing it and let the app use its built-in artwork if the CDN is offline.
+artwork="$HOME/Library/Application Support/XM6 Bar/Finishes"
+if [[ -L "${artwork:h}" || -L "$artwork" ]] ||
+   ! "$base/fetch-photos.sh" "$artwork" "$app/Contents/Resources/Finishes"; then
+    print -ru2 -- 'XM6 Bar: Some optional Sony photos are unavailable. Installation will continue.'
+fi
 if [[ "$loaded" == 1 ]]; then
     launchctl bootout "$service" || fail 'Could not stop the existing app.'
     stopped=1
@@ -136,12 +133,15 @@ done
 verifyCode "$app" "$cli"
 starting=1
 launchctl bootstrap "$domain" "$agent" || fail 'Could not register XM6 Bar. Rolling back.'
-for i in {1..15}; do
+previousPID=''
+for i in {1..25}; do
     sleep .2
-    if launchctl print "$service" 2>/dev/null | grep -Eq '^[[:space:]]*pid = [0-9]+'; then
+    pid="$(launchctl print "$service" 2>/dev/null | sed -nE 's/^[[:space:]]*pid = ([0-9]+)$/\1/p' | head -n 1)"
+    if [[ -n "$pid" && "$pid" == "$previousPID" ]]; then
         committed=1
         break
     fi
+    previousPID="$pid"
 done
 (( committed )) || fail 'XM6 Bar did not start. Rolling back.'
 print -r -- "Installed $app. It starts at login and appears when your headphones connect."

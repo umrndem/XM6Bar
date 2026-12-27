@@ -60,18 +60,30 @@ ctx.addPath(tile(0)); ctx.clip()
 light(point(579,411),430,0xffffff,0.72)
 ctx.restoreGState()
 
-// Render the same Sony product photo used in the menu bar.
-guard let photo = NSImage(contentsOfFile:"photos/black.png"),
-      let product = photo.cgImage(forProposedRect:nil, context:nil, hints:nil) else {
-    fputs("Cannot load photos/black.png\n", stderr)
-    exit(1)
-}
+// A self-contained headphone glyph keeps the signed app independent of Sony's CDN.
+let arch=CGMutablePath()
+arch.move(to:point(245,580))
+arch.addLine(to:point(245,485))
+arch.addCurve(to:point(779,485),control1:point(245,124),control2:point(779,124))
+arch.addLine(to:point(779,580))
 ctx.saveGState()
-ctx.translateBy(x:0, y:1024)
-ctx.scaleBy(x:1,y:-1)
-ctx.interpolationQuality = .high
-ctx.setShadow(offset:CGSize(width:0,height:-10),blur:16,color:color(0x11263f,0.27))
-ctx.draw(product, in:CGRect(x:132,y:132,width:760,height:760))
+ctx.setShadow(offset:CGSize(width:0,height:-8),blur:17,color:color(0x10213a,0.28))
+ctx.setLineCap(.round)
+ctx.setLineWidth(70)
+ctx.setStrokeColor(color(0x182234))
+ctx.addPath(arch)
+ctx.strokePath()
+for side:CGFloat in [-1,1] {
+    ctx.saveGState()
+    ctx.translateBy(x:512+side*217,y:643)
+    ctx.rotate(by:side*0.23)
+    let cup=CGPath(roundedRect:CGRect(x:-98,y:-144,width:196,height:288),
+                   cornerWidth:86,cornerHeight:86,transform:nil)
+    fill(cup,color(0x121b2b))
+    ctx.setShadow(offset:.zero,blur:0,color:nil)
+    gradient(cup,[0x43516a,0x192437,0x101829],point(-70,-168),point(88,135))
+    ctx.restoreGState()
+}
 ctx.restoreGState()
 
 let source=ctx.makeImage()!
