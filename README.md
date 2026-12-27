@@ -63,13 +63,13 @@ Both methods install into `~/Applications` without sudo. Setup retrieves [six So
 </p>
 
 <details>
-<summary>Play the silent demo here · 26 seconds</summary>
+<summary>Watch the demo · 26 seconds</summary>
 
-![XM6 Bar switches between light and dark Liquid Glass, shows the Wear Log, adjusts ambient sound and previews EQ changes before asking whether to save](docs/media/demo.webp)
+![XM6 Bar in light and dark mode, opening the Wear Log, adjusting ambient sound and previewing a custom EQ before saving it](docs/media/demo-inline.webp)
 
 </details>
 
-[Download the full HD video (MP4)](https://github.com/umrndem/XM6Bar/releases/download/v2.5.1/XM6Bar-demo.mp4) · [View on GitHub](docs/media/XM6Bar-demo.mp4)
+[Download the demo (1080p, 60 fps, MP4)](https://github.com/umrndem/XM6Bar/releases/download/v2.6/XM6Bar-demo.mp4)
 
 The screenshots and video show the native AppKit panel with sample readings. The menu bar, profile menu and pointer are simulated. The app follows your Mac’s appearance and Reduce Motion settings.
 
