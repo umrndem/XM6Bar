@@ -11,6 +11,8 @@ The installer and source build fetch six original photos directly from Sony. Thi
 
 Both the installer and the build verify each PNG against `photos/SHA256SUMS`, copy the originals into the app unchanged and generate the app icon locally from the Black photo.
 
+Sony’s 800-pixel Sandstone photo has more transparent padding on the right. XM6 Bar shifts the artwork 37 source pixels to the right when drawing it in the panel, photo picker and menu bar. The original PNG stays unchanged.
+
 ## How automatic selection works
 
 The Bluetooth reader requests series and color over Sony MDR and checks for a four-byte `05 03 30 xx` reply. Only the last byte identifies the finish. The [WH-1000XM6 artwork table in Hush](https://github.com/dmitthedazed/hush/blob/6c6eaddee22245984e2c053929dffdbf5f5da3ea/devices/sony/src/main/java/com/occaecat/hush/sony/SonyArt.kt#L63-L70) maps these codes to Sound Connect artwork. The [general MDR color list](https://github.com/AndreasOlofsson/mdr-protocol/blob/367bfa55a398e7bba1ec872062d4c3de9b7aac56/packets/CONNECT_XXX_DEVICE_INFO.md#enum-modelcolor) covers other models as well.

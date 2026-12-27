@@ -44,10 +44,22 @@ static NSURL *productPhoto(NSString *key) {
 static NSURL *photoURL(int code) {
     return productPhoto(finishKey(displayCode(code)));
 }
-static NSImage *menuPhoto(int choice) {
+static NSImage *finishPhoto(int choice) {
     NSURL *url=productPhoto(finishKey(choice));
     NSImage *source=url ? [[NSImage alloc] initWithContentsOfURL:url] : nil;
     if(!source.isValid) return nil;
+    if(choice!=0x0d) return source;
+    // Sony's 800 px Sandstone canvas places the silhouette 37 px left of
+    // the other five finishes. Translate only the artwork, at any size.
+    return [NSImage imageWithSize:source.size flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        NSRect aligned=NSOffsetRect(rect,NSWidth(rect)*37.0/800.0,0);
+        [source drawInRect:aligned fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
+        return YES;
+    }];
+}
+static NSImage *menuPhoto(int choice) {
+    NSImage *source=finishPhoto(choice);
+    if(!source) return nil;
     NSImage *photo=[NSImage imageWithSize:NSMakeSize(18,20) flipped:NO drawingHandler:^BOOL(NSRect rect) {
         [NSGraphicsContext saveGraphicsState];
         NSGraphicsContext.currentContext.imageInterpolation=NSImageInterpolationHigh;
@@ -601,7 +613,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
         if(code) {
             NSImageView *photo=[[NSImageView alloc] initWithFrame:NSMakeRect(9,42*i+5,29,32)];
             photo.imageScaling=NSImageScaleProportionallyUpOrDown;
-            photo.image=[[NSImage alloc] initWithContentsOfURL:productPhoto(finishKey(code))];
+            photo.image=finishPhoto(code);
             [photo setAccessibilityElement:NO]; [list addSubview:photo];
         }
         if(selected==code) {
@@ -688,8 +700,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
 - (void)updatePhoto:(int)code {
     if(code==_shownFinish && _product.image) return;
     _shownFinish=code;
-    NSURL *path=photoURL(code);
-    NSImage *photo=path ? [[NSImage alloc] initWithContentsOfURL:path] : nil;
+    NSImage *photo=finishPhoto(displayCode(code));
     fadeChange(_product);
     _product.image=photo;
     NSString *name=finishName(displayCode(code));
