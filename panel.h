@@ -12,9 +12,24 @@ static NSImage *symbol(NSString *name,CGFloat size) {
 static NSString *overrideKey(int code) {
     return [NSString stringWithFormat:@"PhotoForFinish%02X", code];
 }
+static NSUserDefaults *photoDefaults(void) {
+#ifdef XM6_TEST_PANEL
+    static NSUserDefaults *isolated;
+    if(!isolated) isolated=[[NSUserDefaults alloc] initWithSuiteName:NSUUID.UUID.UUIDString];
+    return isolated;
+#else
+    return NSUserDefaults.standardUserDefaults;
+#endif
+}
+static int manualPhoto(int code) {
+    if(code<0) return 0;
+    int manual=(int)[photoDefaults() integerForKey:overrideKey(code)];
+    if(manual==0x0b) return 0x0d; // v2.3 saved Sandstone with this menu tag.
+    return finishKey(manual) ? manual : 0;
+}
 static int displayCode(int code) {
-    int manual=(int)[NSUserDefaults.standardUserDefaults integerForKey:overrideKey(code)];
-    return finishKey(manual) ? manual : code;
+    int manual=manualPhoto(code);
+    return manual ? manual : code;
 }
 static NSURL *productPhoto(NSString *key) {
     // Use Sony's Black photo until the headset reports a known finish.
@@ -33,11 +48,10 @@ static NSImage *menuPhoto(int choice) {
     NSURL *url=productPhoto(finishKey(choice));
     NSImage *source=url ? [[NSImage alloc] initWithContentsOfURL:url] : nil;
     if(!source.isValid) return nil;
-    BOOL folded=[finishKey(choice) isEqualToString:@"sandstone"] && source.size.width==864;
     NSImage *photo=[NSImage imageWithSize:NSMakeSize(18,20) flipped:NO drawingHandler:^BOOL(NSRect rect) {
         [NSGraphicsContext saveGraphicsState];
         NSGraphicsContext.currentContext.imageInterpolation=NSImageInterpolationHigh;
-        CGFloat side=NSHeight(rect)*(folded ? 1.21 : 1);
+        CGFloat side=NSHeight(rect);
         NSRect bounds=NSMakeRect(NSMidX(rect)-side/2, NSMidY(rect)-side/2, side, side);
         [source drawInRect:bounds fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
         [NSGraphicsContext restoreGraphicsState];
@@ -380,6 +394,9 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     _editor.wantsLayer=YES;
     __weak WearPanel *weakSelf=self;
     _editor.dismiss=^{[weakSelf endEditingSound];};
+    _editor.promptVisible=^(BOOL visible){
+        weakSelf.more.enabled=weakSelf.wearHistory.enabled=!visible;
+    };
     [v addSubview:_editor];
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(appearanceChanged:) name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil];
 
@@ -422,6 +439,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
 }
 - (void)endEditingSound {
     if(!_editor || _editor.hidden) return;
+    [_editor cancelExit:nil];
     _editor.hidden=YES;
     for(NSView *view in _sections) { view.hidden=NO; reveal(view,-14,0); }
     [self layoutSections];
@@ -519,7 +537,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
 }
 - (void)options:(NSButton *)sender {
     NSMenu *menu=[[NSMenu alloc] initWithTitle:@"XM6 Bar"];
-    NSString *finish=_shownFinish>0 ? finishName(_shownFinish) : @"Detecting finish…";
+    NSString *finish=_shownFinish<0 ? @"Detecting finish…" : finishKey(_shownFinish) ? finishName(_shownFinish) : @"Unknown finish";
     NSMenuItem *title=[menu addItemWithTitle:[NSString stringWithFormat:@"WH-1000XM6  ·  %@",finish] action:nil keyEquivalent:@""];
     title.enabled=NO;
     if(!_battery.hidden) {
@@ -533,13 +551,13 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     photo.image=symbol(@"photo",13);
     NSMenu *choices=[[NSMenu alloc] initWithTitle:@"Headphone Photo"];
     choices.autoenablesItems=NO;
-    int selected=(int)[NSUserDefaults.standardUserDefaults integerForKey:overrideKey(_shownFinish)];
-    for(NSNumber *number in @[@0,@1,@3,@5,@6,@11,@8]) {
+    int selected=manualPhoto(_shownFinish);
+    for(NSNumber *number in @[@0,@1,@3,@5,@6,@8,@13]) {
         int color=number.intValue;
         if(color==1) [choices addItem:NSMenuItem.separatorItem];
-        NSString *name=color ? finishName(color) : @"Automatic";
+        NSString *name=color ? finishName(color) : finishKey(_shownFinish) ? @"Automatic" : @"Automatic (Black by default)";
         NSMenuItem *choice=[choices addItemWithTitle:name action:@selector(pickPhoto:) keyEquivalent:@""];
-        choice.target=self; choice.tag=color; choice.enabled=_shownFinish>0;
+        choice.target=self; choice.tag=color; choice.enabled=_shownFinish>=0;
         choice.representedObject=@(_shownFinish);
         choice.state=(selected==color ? NSControlStateValueOn : NSControlStateValueOff);
         if(color) {
@@ -550,6 +568,11 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
         }
     }
     [menu setSubmenu:choices forItem:photo];
+    if(_editor.backAction!=EQBackAsk) {
+        NSMenuItem *reset=[menu addItemWithTitle:@"Ask Before Leaving EQ" action:@selector(resetBackAction:) keyEquivalent:@""];
+        reset.target=_editor;
+        reset.image=symbol(@"questionmark.bubble",13);
+    }
     NSMenuItem *copy=[menu addItemWithTitle:@"Copy Status" action:@selector(copyStatus:) keyEquivalent:@"c"];
     copy.target=self; copy.image=symbol(@"doc.on.doc",13);
     NSMenuItem *settings=[menu addItemWithTitle:@"Bluetooth Settings…" action:@selector(openBluetooth:) keyEquivalent:@""];
@@ -569,10 +592,10 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
 }
 - (void)pickPhoto:(NSMenuItem *)entry {
     int code=[entry.representedObject intValue];
-    if(code!=_shownFinish || code<=0) return;
+    if(code!=_shownFinish || code<0 || (entry.tag && !finishKey((int)entry.tag))) return;
     NSString *key=overrideKey(code);
-    if(entry.tag==0) [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
-    else [NSUserDefaults.standardUserDefaults setInteger:entry.tag forKey:key];
+    if(entry.tag==0) [photoDefaults() removeObjectForKey:key];
+    else [photoDefaults() setInteger:entry.tag forKey:key];
     _shownFinish=-1;
     [self updatePhoto:code];
     if(self.photoChanged) self.photoChanged();
@@ -585,7 +608,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     [NSPasteboard.generalPasteboard setString:summary forType:NSPasteboardTypeString];
 }
 - (void)updatePhoto:(int)code {
-    if(code==_shownFinish) return;
+    if(code==_shownFinish && _product.image) return;
     _shownFinish=code;
     NSURL *path=photoURL(code);
     NSImage *photo=path ? [[NSImage alloc] initWithContentsOfURL:path] : nil;

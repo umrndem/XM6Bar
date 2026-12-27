@@ -70,7 +70,7 @@ static void repaint(void) {
     }
     Detail d=rendered=forDisplay(current);
     int choice=displayCode(d.finish);
-    if(barFinish!=d.finish || barChoice!=choice) {
+    if(!barPhoto || barFinish!=d.finish || barChoice!=choice) {
         barFinish=d.finish;
         barChoice=choice;
         barPhoto=menuPhoto(choice);
@@ -213,7 +213,8 @@ static CFDataRef snapshot(CFMessagePortRef port, SInt32 msg, CFDataRef data, voi
     NSDictionary *response=@{@"eqBands":steps,@"eqProfile":xm6ActiveEQ(d),@"state":statusName(s),@"visible":@(item.visible),
         @"title":(item.visible ? item.button.title : @""),@"percentage":@(d.percent),
         @"barPhoto":@(item.visible && barPhoto && item.button.image==barPhoto && !barPhoto.isTemplate),
-        @"barFinish":(barPhoto ? finishName(barChoice) : @""),
+        @"barFinish":(barPhoto ? (finishKey(barChoice) ? finishName(barChoice) : @"Black") : @""),
+        @"photoSource":(!barPhoto ? @"None" : manualPhoto(d.finish) ? @"Manual" : finishKey(d.finish) ? @"Detected" : @"Default"),
         @"volume":@(d.volume),@"eq":xm6EQName(d.eq),@"chat":@(d.modes.chat),@"reportedBands":@(d.hasBands ? 10 : 0),
         @"listening":listeningName(listeningMode(d.modes)),@"room":@(d.modes.room),@"bgmAvailable":@(d.modes.bgmAvailable),
         @"batteryEvents":@(panel.batteryLog.count),@"wearEvents":@(panel.wearLog.count),
@@ -221,6 +222,7 @@ static CFDataRef snapshot(CFMessagePortRef port, SInt32 msg, CFDataRef data, voi
         @"editing":@(!panel.editor.hidden),@"preview":@(preview && panel.editor.draft),
         @"recoveryAvailable":@(panel.editor.recoveryCurve!=nil),
         @"power":chargeName(d.charge),@"mode":noiseName(d.mode),
+        @"finishCode":@(d.finish),@"photoOverride":@(manualPhoto(d.finish)!=0),
         @"finish":finishName(d.finish),@"photo":@(item.visible && photoURL(d.finish)!=nil),@"ambient":@(d.level),@"focus":@(d.voice),@"pause":@(d.pause),
         @"time":(observed && live(s) ? shortTime(observed) : @"")};
     return CFBridgingRetain([NSJSONSerialization dataWithJSONObject:response options:0 error:NULL]);
@@ -257,6 +259,11 @@ static void serviceTimer(void) {
     panel.change=^(Control kind,int value){submitChange(kind,value,nil);};
     popover=[[XM6Window alloc] initWithPanel:panel];
     configurePreview();
+    popover.handleEscape=^BOOL{
+        if(panel.editor.hidden) return NO;
+        [panel.editor goBack:nil];
+        return YES;
+    };
     panel.volumeSlider.dragFinished=panel.levelSlider.dragFinished=^{ if(popover.shown) repaint(); };
     panel.sizeChanged=^(NSSize size){[popover fitContentSize:size];};
     popover.visibility=^(BOOL visible){ panelOpen=visible; if(!visible) returnPreview(YES); [item.button highlight:visible]; };
@@ -311,7 +318,7 @@ static void serviceTimer(void) {
     if(!preview) return NSTerminateNow;
     returnPreview(YES);
     if(!preview) return NSTerminateNow;
-    // Allow a normal Quit from More to finish the same undo as Back.
+    // Allow a normal Quit from More to finish the same undo as Discard.
     double deadline=now()+6;
     NSTimer *finish=[NSTimer timerWithTimeInterval:.08 repeats:YES block:^(NSTimer *timer) {
         if(!preview || now()>=deadline) {

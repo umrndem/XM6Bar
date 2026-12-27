@@ -1,5 +1,5 @@
 // Drive the real editor and action queue with a deterministic fake headset.
-// No real menu extra, radio connection, user preferences or output device.
+// No real menu extra, radio connection, app preferences or output device.
 #define XM6_TEST_PANEL
 #define main menu_main
 #include "menu.m"
@@ -62,6 +62,8 @@ int main(void) {
         PreviewBar *bar=[PreviewBar new]; bar.button=[NSButton new];
         item=(NSStatusItem *)bar;
         panel=[WearPanel new]; (void)panel.view;
+        NSString *suite=NSUUID.UUID.UUIDString;
+        panel.editor.backDefaults=[[NSUserDefaults alloc] initWithSuiteName:suite];
         panel.change=^(Control kind,int value){submitChange(kind,value,nil);};
         PreviewHost *host=[PreviewHost new]; host.shown=YES;
         popover=(XM6Window *)host;
@@ -80,6 +82,18 @@ int main(void) {
         confirm(play,nil);
         assert(panel.editor.apply.enabled && panel.editor.draft);
         [panel.editor goBack:nil];
+        EQExitPrompt *prompt=panel.editor.prompt;
+        assert(prompt.superview==panel.view && !panel.editor.hidden && prompt.save.enabled);
+        assert(!panel.editor.back.enabled && !panel.editor.apply.enabled && !panel.more.enabled);
+        assert(!prompt.remember.state && !panel.editor.bands[0].enabled);
+        prompt.remember.state=NSControlStateValueOn;
+        [panel.editor cancelExit:prompt.cancel];
+        assert(!prompt.superview && panel.editor.backAction==EQBackAsk && !prompt.remember.state);
+        assert(panel.editor.apply.enabled && panel.editor.draft && panel.more.enabled);
+        assert(!pending && [panel.editor.curve isEqualToData:jazz]);
+        [panel.editor goBack:nil];
+        assert(!prompt.remember.state);
+        [panel.editor confirmExit:prompt.discard];
         assert(panel.editor.hidden);
         AudioAction *restore=take(RestoringCurve);
         assert(restore.restoringBands && [restore.gains isEqualToData:saved]);
@@ -90,7 +104,7 @@ int main(void) {
         confirm(take(PlayingCurve),nil);
         [panel.editor applyDraft:nil];
         assert(!pending && !preview && panel.editor.hidden && [curveData(sound) isEqualToData:rock]);
-        puts("PASS immediate profile preview, exact Back undo and Apply without a duplicate write");
+        puts("PASS live preview, Cancel leaves changes intact, Discard rolls back, Apply skips the prompt");
 
         report(0x30,jazz);
         openEditor();
@@ -114,9 +128,11 @@ int main(void) {
 
         [panel.eq selectItemWithTag:0x31]; [panel changed:panel.eq];
         assert(!panel.editor.hidden);
-        confirm(take(SelectingPreset),rock);
-        assert(panel.editor.apply.enabled && panel.editor.targetPreset==0x31);
         [panel.editor goBack:nil];
+        assert(prompt.superview && !prompt.save.enabled && !panel.editor.load.enabled);
+        confirm(take(SelectingPreset),rock);
+        assert(prompt.save.enabled && !panel.editor.apply.enabled && panel.editor.targetPreset==0x31);
+        [panel.editor confirmExit:prompt.discard];
         confirm(take(RestoringPreset),jazz);
         assert(!pending && !preview && sound.eq==0x30);
         openEditor();
@@ -128,6 +144,8 @@ int main(void) {
         confirm(take(RestoringPreset),jazz);
         assert(!pending && !panel.editor.apply.enabled && panel.editor.failed);
         [panel.editor goBack:nil];
+        assert(prompt.superview && !prompt.save.enabled);
+        [panel.editor confirmExit:prompt.discard];
         assert(!pending && !preview);
         puts("PASS Sony preset audition, missing Custom snapshot blocks overwrite and restores factory selection");
 
@@ -149,13 +167,15 @@ int main(void) {
         assert(!pending && !preview);
         host.shown=YES; panelOpen=true; repaint();
         openEditor(); [panel.editor previewProfile:@"Jazz"];
+        [panel.editor goBack:nil]; assert(prompt.superview);
         report(0,nil);
-        assert(!preview && !pending && !panel.busy && panel.editor.hidden && sound.eq==0);
+        assert(!preview && !pending && !panel.busy && panel.editor.hidden && sound.eq==0 && !prompt.superview);
         report(0xa1,saved); assert(!panel.editEQ.enabled);
         report(0xa0,nil); assert(!panel.editEQ.enabled);
         report(0xa0,saved); openEditor(); [panel.editor previewProfile:@"Rock"];
+        [panel.editor goBack:nil]; assert(prompt.superview);
         endSession(41); settle();
-        assert(!pending && !preview && !changeWaiting && panel.editor.hidden);
+        assert(!pending && !preview && !changeWaiting && panel.editor.hidden && !prompt.superview);
         assert([panel.editor.recoveryCurve isEqualToData:saved]);
         activeSession=42; readerSession=42; lastRead=now();
         assert(acceptDetail(&sound,bgm,sizeof bgm) && acceptDetail(&sound,cinema,sizeof cinema));
@@ -167,5 +187,65 @@ int main(void) {
         assert(!preview && !pending && !panel.editor.recoveryCurve && [curveData(sound) isEqualToData:saved]);
         puts("PASS dismiss during a drag, external Off, read-only slots and no replay across disconnect");
         puts("PASS explicit recovery after interruption without changing the five saved profiles");
+        openEditor(); [panel.editor previewProfile:@"Rock"];
+        play=take(PlayingCurve);
+        [panel.editor goBack:nil];
+        assert(prompt.superview && !prompt.save.enabled);
+        prompt.remember.state=NSControlStateValueOn;
+        [panel.editor confirmExit:prompt.save];
+        assert(!panel.editor.hidden && panel.editor.backAction==EQBackAsk && pending==play);
+        [panel.editor cancelExit:prompt.cancel];
+        assert(!prompt.superview && panel.editor.draft && !panel.editor.apply.enabled && pending==play);
+        confirm(play,nil);
+        assert(panel.editor.apply.enabled && [panel.editor.curve isEqualToData:rock]);
+        [panel.editor goBack:nil];
+        assert(prompt.superview && !prompt.remember.state && prompt.save.enabled);
+        prompt.remember.state=NSControlStateValueOn;
+        lastRead=now()-4;
+        [panel.editor confirmExit:prompt.save];
+        assert(preview && prompt.superview && panel.editor.backAction==EQBackAsk);
+        lastRead=now();
+        [panel.editor confirmExit:prompt.save];
+        assert(!pending && !preview && panel.editor.hidden && !prompt.superview);
+        assert([curveData(sound) isEqualToData:rock]);
+        panel.editor.backDefaults=[[NSUserDefaults alloc] initWithSuiteName:suite];
+        assert(panel.editor.backAction==EQBackSave);
+        openEditor(); [panel.editor previewProfile:@"Vocal"];
+        [panel.editor goBack:nil]; // A remembered Save must still wait for matching data.
+        assert(prompt.superview && !prompt.save.enabled && pending);
+        confirm(take(PlayingCurve),nil);
+        assert(prompt.save.enabled && !panel.editor.bands[0].enabled && !panel.editor.load.enabled);
+        [panel.editor goBack:nil]; // Escape a second time cancels the prompt.
+        assert(!prompt.superview && panel.editor.apply.enabled);
+        [panel.editor goBack:nil];
+        assert(!prompt.superview && !preview && !pending && [curveData(sound) isEqualToData:saved]);
+        [panel.editor resetBackAction:nil];
+        assert(panel.editor.backAction==EQBackAsk);
+        puts("PASS pending and stale Save blocked, confirmed Save remembered, Cancel retains draft, reset restores Ask");
+        openEditor(); [panel.editor previewProfile:@"Jazz"]; confirm(take(PlayingCurve),nil);
+        [panel.editor goBack:nil];
+        prompt.remember.state=NSControlStateValueOn;
+        [panel.editor confirmExit:prompt.discard];
+        confirm(take(RestoringCurve),nil);
+        panel.editor.backDefaults=[[NSUserDefaults alloc] initWithSuiteName:suite];
+        assert(panel.editor.backAction==EQBackDiscard && !preview && !prompt.superview);
+        openEditor(); [panel.editor previewProfile:@"Rock"]; confirm(take(PlayingCurve),nil);
+        [panel.editor goBack:nil];
+        assert(!prompt.superview && panel.editor.hidden);
+        confirm(take(RestoringCurve),nil);
+        assert([curveData(sound) isEqualToData:saved]);
+        openEditor(); [panel.editor previewProfile:@"Jazz"]; confirm(take(PlayingCurve),nil);
+        [panel.editor applyDraft:nil];
+        assert(!preview && !pending && [curveData(sound) isEqualToData:jazz]);
+        [panel.editor.backDefaults removePersistentDomainForName:suite];
+        puts("PASS remembered Discard restores exactly, explicit Apply overrides it");
+        openEditor(); [panel.editor previewProfile:@"Rock"]; confirm(take(PlayingCurve),nil);
+        [panel.editor goBack:nil]; assert(prompt.save.enabled);
+        report(0xa0,saved); // A different controller changed the active curve.
+        assert(prompt.superview && !prompt.save.enabled && !panel.editor.load.enabled);
+        [panel.editor confirmExit:prompt.discard];
+        assert(!preview && !pending && !changeWaiting && [curveData(sound) isEqualToData:saved]);
+        assert([panel.editor.recoveryCurve isEqualToData:jazz]);
+        puts("PASS Discard preserves a newer external EQ and offers recovery instead of overwriting it");
     }
 }

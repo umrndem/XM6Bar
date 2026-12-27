@@ -19,17 +19,20 @@ typedef struct {
     AudioModes modes;
 } Detail;
 static Detail emptyDetail(void) {
-    return (Detail){.percent=-1,.charge=-1,.level=-1,.voice=-1,.pause=-1,.volume=-1,.eq=-1,.modes=emptyModes()};
+    return (Detail){.finish=-1,.percent=-1,.charge=-1,.level=-1,.voice=-1,.pause=-1,.volume=-1,.eq=-1,.modes=emptyModes()};
 }
-// Sony MDR v2, CONNECT_RET_DEVICE_INFO / SERIES_AND_COLOR_INFO.
+// MDR v2 CONNECT_RET_DEVICE_INFO / SERIES_AND_COLOR_INFO.
+// These are the WH-1000XM6 Sound Connect artwork codes (see ASSETS.md).
+// -1 is waiting for a reply, 0 is Sony's default artwork, not proof of Black.
+// Other Sony models can have more colors. Never mask or infer extra aliases.
 static NSString *finishKey(int code) {
     switch(code) {
-        case 0x01: case 0x11: return @"black";
-        case 0x02: case 0x12: case 0x03: case 0x13: return @"silver";
-        case 0x05: case 0x15: return @"blue";
-        case 0x06: case 0x16: return @"pink";
-        case 0x08: case 0x18: case 0x09: case 0x19: return @"olive";
-        case 0x0b: case 0x1b: case 0x0d: case 0x1d: return @"sandstone";
+        case 0x01: return @"black";
+        case 0x03: return @"silver";
+        case 0x05: return @"blue";
+        case 0x06: return @"pink";
+        case 0x08: return @"olive";
+        case 0x0d: return @"sandstone";
         default: return nil;
     }
 }

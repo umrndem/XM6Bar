@@ -80,6 +80,7 @@ static void previewGains(NSData *gains) {
 static void selectPreview(int preset) {
     if(!panelOpen || !previewAvailable() || pending || preset<=0 || !xm6EQSet(preset)) return;
     preview.switched=YES;
+    panel.editor.selectingPreset=YES;
     panel.resettingPreview=YES;
     audition(SelectingPreset,preset,nil);
 }
@@ -107,11 +108,24 @@ static void continueReturn(void) {
         audition(RestoringPreset,preview.original.eq,nil);
     } else finishReturn(YES);
 }
-// Back, Escape, outside dismissal and Revert share a rollback. If a write
+// Discard, outside dismissal and Revert share a rollback. If a write
 // is already in flight, wait for it before taking a fresh read for the undo.
 static void returnPreview(BOOL exiting) {
     if(exiting) [panel endEditingSound];
     if(!preview) return;
+    // During a confirmation another controller can change the headset.
+    // A different preset or full curve after an acknowledged preview belongs
+    // to that controller. Do not overwrite it when leaving the editor.
+    if(exiting && !preview.reverting && !pending && panel.editor.draft && !panel.editor.failed) {
+        Detail latest=fresh();
+        if(latest.eq>0 && (latest.eq!=panel.editor.targetPreset ||
+            (latest.hasBands && ![panel.editor matchesTarget:latest]))) {
+            rememberInterruptedPreview();
+            clearPreview();
+            repaint();
+            return;
+        }
+    }
     preview.exiting|=exiting;
     if(preview.reverting) return;
     preview.reverting=YES;
@@ -123,7 +137,7 @@ static void returnPreview(BOOL exiting) {
 static void keepPreview(void) {
     Detail latest=fresh();
     if(!panelOpen || !previewAvailable() || pending || preview.reverting ||
-       !panel.editor.apply.enabled || !latest.hasBands ||
+       !panel.editor.canApply || !latest.hasBands ||
        latest.eq!=panel.editor.targetPreset || ![panel.editor.curve isEqualToData:curveData(latest)]) return;
     if(latest.eq==0xa0 && [panel.editor.recoveryCurve isEqualToData:panel.editor.curve])
         panel.editor.recoveryCurve=nil;
@@ -135,6 +149,7 @@ static void keepPreview(void) {
 }
 static void previewFinished(AudioAction *a,BOOL ok) {
     PreviewStep step=preview.step;
+    if(step==SelectingPreset) panel.editor.selectingPreset=NO;
     preview.step=PreviewIdle;
     panel.resettingPreview=preview.reverting;
     if(!previewAvailable()) {

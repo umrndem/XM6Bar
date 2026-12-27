@@ -153,7 +153,7 @@ int main(void) {
         assert(!panel.chat.enabled && !panel.volumeSlider.enabled && !panel.noise.enabled && !panel.listening.enabled);
         assert(click==4);
         puts("PASS control mappings, user actions, no writes from refresh, gated controls");
-        for (NSNumber *c in @[@1,@3,@5,@6,@8,@11,@17,@19,@21,@22,@24,@27]) {
+        for (NSNumber *c in @[@1,@3,@5,@6,@8,@13]) {
             product[3]=c.unsignedCharValue;
             assert(acceptDetail(&sound,product,4));
             [panel refresh:Removed detail:fresh() since:now()-6 at:NSDate.date];
@@ -166,7 +166,23 @@ int main(void) {
         [panel refresh:Removed detail:fresh() since:now()-6 at:NSDate.date];
         assert(panel.shownFinish==0xfe && [photoURL(0xfe).lastPathComponent isEqualToString:@"black.png"]);
         assert([panel.product.toolTip isEqualToString:@"Sony WH-1000XM6"]);
-        puts("PASS automatic photo switching for six finishes, alternate codes and unmapped fallback");
+        NSMenuItem *pick=[[NSMenuItem alloc] initWithTitle:@"Sandstone" action:nil keyEquivalent:@""];
+        pick.tag=13; pick.representedObject=@(0xfe);
+        [panel pickPhoto:pick];
+        assert(displayCode(0xfe)==13 && [panel.product.toolTip containsString:@"Sandstone"]);
+        assert(displayCode(1)==1 && displayCode(0)==0);
+        pick.tag=0; [panel pickPhoto:pick];
+        assert(displayCode(0xfe)==0xfe);
+        [panel updatePhoto:0];
+        pick.tag=3; pick.representedObject=@0;
+        [panel pickPhoto:pick];
+        assert(displayCode(0)==3 && displayCode(-1)==-1);
+        pick.tag=0; [panel pickPhoto:pick];
+        assert(displayCode(0)==0);
+        [photoDefaults() setInteger:11 forKey:overrideKey(5)];
+        assert(displayCode(5)==13 && !finishKey(11));
+        [photoDefaults() removeObjectForKey:overrideKey(5)];
+        puts("PASS six automatic photos, unsupported and default overrides, Automatic reset and legacy manual Sandstone");
         assert(acceptDetail(&sound,off,sizeof off) && sound.mode==NoiseOff);
         UInt8 partial[]={0x67,0x19,1,0,0,0,20,0,0};
         assert(acceptDetail(&sound,partial,sizeof partial) && sound.mode==NoiseOff);

@@ -77,6 +77,11 @@ int main(void) {
         assert(NSMinX(panel.frame)==x+40);
         puts("PASS native glass, dynamic size, anchor changes and short-display scrolling");
         NSNotification *resigned=[NSNotification notificationWithName:NSWindowDidResignKeyNotification object:panel];
+        __block BOOL escapeHandled=NO;
+        panel.handleEscape=^BOOL{ escapeHandled=YES; return YES; };
+        [panel cancelOperation:nil];
+        assert(escapeHandled && panel.shown && closes==0);
+        panel.handleEscape=nil;
         NSMenu *menu=[[NSMenu alloc] initWithTitle:@"Test"];
         [NSNotificationCenter.defaultCenter postNotificationName:NSMenuDidBeginTrackingNotification object:menu];
         panel.focused=NO;

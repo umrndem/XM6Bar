@@ -50,7 +50,26 @@ int main(void) {
         assert(bar.button.image && !bar.button.image.isTemplate);
         assert([photoURL(0).lastPathComponent isEqualToString:@"black.png"]);
         NSMutableArray<NSImage *> *icons=[NSMutableArray array];
-        for(NSNumber *code in @[@1,@3,@5,@6,@8,@11]) {
+        // A separate fixture catches swapped photos even if names and paths
+        // are internally consistent. Exercise every possible final byte.
+        NSDictionary *expected=@{@1:@"black",@3:@"silver",@5:@"blue",@6:@"pink",@8:@"olive",@13:@"sandstone"};
+        Detail sample=emptyDetail();
+        assert(sample.finish==-1 && !finishKey(sample.finish));
+        for(int i=0;i<256;i++) {
+            UInt8 reply[]={5,3,0x30,(UInt8)i};
+            assert(acceptDetail(&sample,reply,4) && sample.finish==i);
+            NSString *key=expected[@(i)];
+            assert(key ? [finishKey(i) isEqual:key] : finishKey(i)==nil);
+            NSString *filename=[(key ?: @"black") stringByAppendingPathExtension:@"png"];
+            assert([photoURL(i).lastPathComponent isEqual:filename]);
+            if(!key) assert([finishName(i) isEqual:@"Unknown"]);
+        }
+        UInt8 malformed[]={5,3,0x30,5,0};
+        assert(!acceptDetail(&sample,malformed,3) && !acceptDetail(&sample,malformed,5));
+        malformed[2]=0x10;
+        assert(!acceptDetail(&sample,malformed,4) && sample.finish==255);
+        puts("PASS all 256 finish bytes, default, unsupported values, wrong series and invalid lengths");
+        for(NSNumber *code in @[@1,@3,@5,@6,@8,@13]) {
             UInt8 product[]={0x05,0x03,0x30,code.unsignedCharValue};
             assert(acceptDetail(&sound,product,sizeof product) && sound.finish==code.intValue);
             show(Worn);

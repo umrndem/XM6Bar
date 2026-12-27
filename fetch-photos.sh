@@ -18,7 +18,7 @@ fetch() {
         return 0
     fi
     if [[ "$color" == sandstone ]]; then
-        url='https://sony.cdn-nhncommerce.com/Mall-No-A3ju/20260519/155009.35590348/133556897_6.png'
+        url='https://sony.scene7.com/is/image/sonyglobalsolutions/WH-1000XM6_Primary_image_Sandstone?fmt=png-alpha&wid=800'
     else
         url="https://sony.scene7.com/is/image/sonyglobalsolutions/WH1000XM6_Primary_image_${names[$color]}?fmt=png-alpha&wid=800"
     fi

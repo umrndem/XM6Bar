@@ -1,5 +1,6 @@
 #pragma once
 #import "graph.h"
+#import "eqexit.h"
 // The opening snapshot, the user's preview and headset telemetry are distinct.
 // A preview echo confirms what is audible. Only Apply accepts that preview.
 @interface CurveEditor : WearView
@@ -16,6 +17,15 @@
 - (void)previewPreset:(Detail)d;
 - (void)previewFailed;
 @property NSButton *apply,*back,*reset;
+@property EQExitPrompt *prompt;
+@property NSUserDefaults *backDefaults;
+@property BOOL selectingPreset;
+@property(copy) void (^promptVisible)(BOOL);
+- (EQBackAction)backAction;
+- (void)resetBackAction:(id)sender;
+- (void)cancelExit:(id)sender;
+- (void)goBack:(id)sender;
+- (BOOL)canApply;
 @property EQGraph *graph;
 @property NSTextField *active;
 @property Detail device;
@@ -43,7 +53,6 @@
     _heading=textAt(self,@"Equalizer",NSMakeRect(100,4,164,24),16,NSFontWeightSemibold,NSColor.labelColor);
     _heading.alignment=NSTextAlignmentCenter;
     _heading.wantsLayer=YES;
-    _back.toolTip=@"Go back and discard the preview";
     _reset=[NSButton buttonWithTitle:@"Revert" target:self action:@selector(resetToDevice:)];
     _reset.frame=NSMakeRect(275,0,75,29);
     _reset.toolTip=@"Restore the EQ from before this preview";
@@ -85,7 +94,8 @@
     [self addSubview:_apply];
     _note=textAt(self,@"",NSMakeRect(12,321,340,18),12,NSFontWeightRegular,NSColor.labelColor);
     _note.alignment=NSTextAlignmentCenter;
-    _hint=textAt(self,@"Apply saves your EQ. Back discards the preview.",NSMakeRect(8,343,348,19),11.5,NSFontWeightRegular,NSColor.secondaryLabelColor);
+    _backDefaults=NSUserDefaults.standardUserDefaults;
+    _hint=textAt(self,@"",NSMakeRect(8,343,348,19),11.5,NSFontWeightRegular,NSColor.secondaryLabelColor);
     _hint.alignment=NSTextAlignmentCenter;
     _note.wantsLayer=_active.wantsLayer=_graph.wantsLayer=YES;
     return self;
@@ -199,13 +209,25 @@
 - (BOOL)matchesTarget:(Detail)d {
     return d.eq==_targetPreset && d.hasBands && [_curve isEqualToData:curveData(d)];
 }
+- (BOOL)canApply {
+    return _ready && _curve && _baseline.hasBands && _draft && !_failed && !_sendingBands &&
+        !_selectingPreset && _confirmed && [self matchesTarget:_device];
+}
 - (void)updateControls {
-    BOOL canPreview=_ready && _curve && _baseline.hasBands;
-    _save.enabled=_curve!=nil;
+    BOOL editing=!_prompt.superview;
+    BOOL canPreview=editing && _ready && _curve && _baseline.hasBands;
+    _back.enabled=editing;
+    _save.enabled=editing && _curve!=nil;
     _load.enabled=canPreview;
     for(NSSlider *band in _bands) if(band.enabled!=canPreview) band.enabled=canPreview;
     _reset.enabled=canPreview && (_draft || _failed);
-    _apply.enabled=canPreview && _draft && !_failed && !_sendingBands && _confirmed && [self matchesTarget:_device];
+    _apply.enabled=editing && [self canApply];
+    if(!editing) {
+        _prompt.save.enabled=[self canApply];
+        _prompt.message.stringValue=_prompt.save.enabled ?
+            @"Save keeps this EQ on your headphones.\nDiscard restores your previous EQ." :
+            @"Save needs a matching EQ reading.\nCancel to edit or discard changes.";
+    }
     NSString *title=_draft ? @"Preview" : @"Equalizer";
     if(![_heading.stringValue isEqualToString:title]) {
         fadeChange(_heading);
@@ -254,6 +276,9 @@
     _resetPreview();
 }
 - (void)start:(Detail)d {
+    [self cancelExit:nil];
+    [self updateBackHint];
+    _selectingPreset=NO;
     [self updateSlots];
     if(d.eq<=0 || !xm6EQSet(d.eq) || !xm6EQSetBands(curveData(d))) d.hasBands=NO;
     _baseline=d;
@@ -322,7 +347,68 @@
 - (void)loadProfile:(NSMenuItem *)it {
     [self previewCurve:[self storedCurve:it.tag] name:it.title hint:@"Previewing your saved profile." animated:YES];
 }
-- (void)goBack:(id)sender { (void)sender; if(_dismiss) _dismiss(); }
+- (EQBackAction)backAction {
+    NSInteger choice=[_backDefaults integerForKey:EQBackKey];
+    return choice==EQBackSave || choice==EQBackDiscard ? choice : EQBackAsk;
+}
+- (void)updateBackHint {
+    EQBackAction action=self.backAction;
+    _hint.stringValue=action==EQBackSave ? @"Apply or Back keeps the confirmed EQ." :
+        action==EQBackDiscard ? @"Apply keeps this EQ. Back discards the preview." :
+        @"Apply keeps this EQ. Back asks before leaving.";
+    _back.toolTip=action==EQBackSave ? @"Go back and save the preview" :
+        action==EQBackDiscard ? @"Go back and discard the preview" : @"Go back";
+}
+- (void)resetBackAction:(id)sender {
+    (void)sender;
+    [_backDefaults removeObjectForKey:EQBackKey];
+    [self updateBackHint];
+}
+- (void)cancelExit:(id)sender {
+    (void)sender;
+    if(!_prompt.superview) return;
+    [_prompt removeFromSuperview];
+    _prompt.remember.state=NSControlStateValueOff;
+    if(_promptVisible) _promptVisible(NO);
+    [self updateControls];
+    if(sender) {
+        reveal(self,0,4);
+        if(NSApp.fullKeyboardAccessEnabled) [self.window makeFirstResponder:_back];
+    }
+}
+- (void)confirmExit:(NSButton *)sender {
+    if(!_prompt.superview || !sender.enabled || self.hidden) return;
+    BOOL save=sender==_prompt.save;
+    BOOL remember=_prompt.remember.state==NSControlStateValueOn;
+    if(save) [self applyDraft:sender];
+    else if(sender==_prompt.discard && _dismiss) _dismiss();
+    // Both actions close the editor synchronously on acceptance. A stale
+    // session can still reject Save between the last repaint and the click.
+    if(remember && self.hidden) [_backDefaults setInteger:(save ? EQBackSave : EQBackDiscard) forKey:EQBackKey];
+}
+- (void)goBack:(id)sender {
+    (void)sender;
+    if(self.hidden) return;
+    if(_prompt.superview) { [self cancelExit:_prompt.cancel]; return; }
+    if((!_draft && !_selectingPreset) || self.backAction==EQBackDiscard) {
+        if(_dismiss) _dismiss();
+        return;
+    }
+    if(self.backAction==EQBackSave && self.canApply) {
+        [self applyDraft:nil];
+        if(self.hidden) return;
+    }
+    if(!_prompt) {
+        _prompt=[[EQExitPrompt alloc] initWithFrame:self.bounds];
+        _prompt.cancel.target=_prompt.discard.target=_prompt.save.target=self;
+        _prompt.cancel.action=@selector(cancelExit:);
+        _prompt.save.action=_prompt.discard.action=@selector(confirmExit:);
+    }
+    [_prompt presentIn:self.superview ?: self];
+    if(_promptVisible) _promptVisible(YES);
+    [self updateControls];
+    [self.window makeFirstResponder:NSApp.fullKeyboardAccessEnabled ? _prompt.cancel : nil];
+}
 - (void)moved:(NSSlider *)sender {
     if(!sender.enabled || sender.tag<0 || sender.tag>=10 || sender!=_bands[sender.tag] || !_curve) return;
     int8_t gains[10];
@@ -339,7 +425,7 @@
     [self previewCurve:next name:xm6MatchProfile(next) ?: @"Custom" hint:@"Changes play as you adjust the bands." animated:NO];
 }
 - (void)applyDraft:(id)sender {
-    (void)sender;
-    if(_apply.enabled && _commit && [self matchesTarget:_device]) _commit();
+    if(_prompt.superview && sender!=_prompt.save) return;
+    if([self canApply] && _commit) _commit();
 }
 @end

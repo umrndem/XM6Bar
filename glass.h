@@ -27,6 +27,7 @@ static NSRect xm6PanelFrame(NSRect anchor, NSRect available, NSSize size) {
 @property(nonatomic,weak) NSView *anchor;
 @property(nonatomic,readonly,getter=isShown) BOOL shown;
 @property(nonatomic,copy) void (^visibility)(BOOL);
+@property(nonatomic,copy) BOOL (^handleEscape)(void);
 - (instancetype)initWithPanel:(NSViewController *)controller;
 - (void)present:(NSView *)anchor;
 - (void)fitContentSize:(NSSize)size;
@@ -222,7 +223,10 @@ static NSRect xm6PanelFrame(NSRect anchor, NSRect available, NSSize size) {
     [self moveTo:_destination duration:0 reveal:YES];
     if(self.visibility) self.visibility(NO);
 }
-- (void)cancelOperation:(id)sender { (void)sender; [self close]; }
+- (void)cancelOperation:(id)sender {
+    (void)sender;
+    if(!self.handleEscape || !self.handleEscape()) [self close];
+}
 - (void)windowDidResignKey:(NSNotification *)notification {
     (void)notification;
     [self checkFocus];

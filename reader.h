@@ -160,7 +160,13 @@ static void watch(IOBluetoothDevice *device) {
         for(unsigned i=0; !done && !monitor.closed && device.isConnected; i++) @autoreleasepool {
             [monitor query:(i%5==4 ? FirstWear : SecondWear)];
 #ifdef XM6_MENU
-            if(i==0 || i==7) [monitor poll:FinishStatus];
+            // A busy headset may miss the initial information request. Retry
+            // sparingly until it has supplied a non-default finish.
+            if(i==0 || i==7 || i%60==30) {
+                BOOL needsFinish;
+                @synchronized(monitor) { needsFinish=monitor.latest.finish<=0; }
+                if(needsFinish) [monitor poll:FinishStatus];
+            }
             if(i%15==0 || (panelOpen && i%3==0 && !changeWaiting)) [monitor poll:ChargeStatus];
             if(i%10==1) [monitor poll:NoiseStatus];
             if(i%30==2) [monitor poll:PauseStatus];

@@ -56,6 +56,7 @@ int main(void) {
         puts("PASS distinct ten-band profiles and exact matching on reported Custom curves only");
 
         TestEditor *editor=[[TestEditor alloc] initWithFrame:NSMakeRect(0,0,364,366)];
+        editor.backDefaults=[[NSUserDefaults alloc] initWithSuiteName:NSUUID.UUID.UUIDString];
         __block NSUInteger sends=0,commits=0,resets=0,backs=0;
         __block NSData *sent=nil;
         editor.send=^(NSData *gains){ ++sends; sent=[gains copy]; };
@@ -70,7 +71,7 @@ int main(void) {
         [editor previewProfile:@"Jazz"];
         assert(sends==1 && [sent isEqualToData:jazz] && editor.draft && !editor.apply.enabled);
         assert([editor.heading.stringValue isEqualToString:@"Preview"]);
-        assert([editor.hint.stringValue containsString:@"Back discards"]);
+        assert([editor.hint.stringValue containsString:@"Back asks"]);
         editor.sendingBands=YES;
         [editor syncDevice:reportWithCurve(unknown)];
         assert([editor.curve isEqualToData:jazz] && editor.draft);
@@ -123,8 +124,10 @@ int main(void) {
         assert(!editor.draft && [editor.curve isEqualToData:rock] && resets==2);
         [editor syncDevice:original]; [editor previewProfile:@"Jazz"];
         [editor goBack:nil];
+        assert(!backs && editor.prompt.superview && !editor.prompt.save.enabled);
+        [editor confirmExit:editor.prompt.discard];
         assert(backs==1 && commits==1 && sends==5);
-        puts("PASS unavailable bands block previews, Revert restores opening curve and Back never commits");
+        puts("PASS unavailable bands block previews, Revert restores opening curve and Back offers Discard");
 
         Detail heavy=original,clear=original;
         heavy.eq=0x30; clear.eq=0x31;

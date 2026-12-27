@@ -1,44 +1,111 @@
 # XM6 Bar
 
-Free, open-source menu bar controls for the Sony WH-1000XM6 on macOS.
+Control your **Sony WH-1000XM6** from the Mac menu bar. See when your headphones think you’re wearing them, switch noise modes and hear EQ edits as you drag.
 
-I built this because my headphones sometimes kept playing after I took them off. Once, they were sitting on my desk with both earcups facing up, and they still thought I was wearing them. I wanted to see exactly when the wear sensor changed its mind. That little Terminal log became XM6 Bar.
+[Install](#install) · [Ask your agent](#ask-your-agent) · [Watch the 26-second demo](#demo) · [Latest release](https://github.com/umrndem/XM6Bar/releases/latest) · [Uninstall](#uninstall)
+
+<p align="center">
+  <a href="docs/media/controls.png"><img src="docs/media/controls.png" width="32%" alt="XM6 Bar in dark mode showing wear, battery, noise cancellation and playback controls"></a>
+  <a href="docs/media/ambient.png"><img src="docs/media/ambient.png" width="32%" alt="Light mode showing Ambient level 16 of 20 and Focus on Voice enabled"></a>
+  <a href="docs/media/equalizer.png"><img src="docs/media/equalizer.png" width="32%" alt="Ten-band EQ preview with Jazz playing and Heavy as the original preset"></a>
+</p>
+
+Free and open source. Runs on Apple silicon and Intel Macs with macOS 13 or later. Uses native Liquid Glass on macOS 26 and later.
+
+## Ask your agent
+
+Copy this into a coding assistant with Terminal access on your Mac.
+
+```text
+Install XM6 Bar from https://github.com/umrndem/XM6Bar using its AGENTS.md. Prefer Homebrew if available. Verify login startup and the wear reading if my headphones are connected. Leave headphone settings unchanged and tell me how to uninstall.
+```
 
 ## Install
 
-On macOS 13 or later, run this in Terminal.
+### Homebrew
+
+```sh
+brew install --cask umrndem/tap/xm6bar
+```
+
+The [Homebrew tap](https://github.com/umrndem/homebrew-tap) builds the app locally from verified source. You’ll need Xcode or Apple’s Command Line Tools. If needed, run `xcode-select --install` first. The initial build can take a few minutes.
+
+### Direct download
+
+For a prebuilt copy without developer tools, run this in Terminal.
 
 ```sh
 curl -fsSL https://github.com/umrndem/XM6Bar/releases/latest/download/get.sh | /bin/zsh -f
 ```
 
-Pair your headphones in Bluetooth Settings and allow Bluetooth access if asked. You can close Terminal. XM6 Bar starts at login and appears when the headphones connect. It uses Liquid Glass on macOS 26 or later.
+You can also [inspect the installer](package.sh) or [download the ZIP](https://github.com/umrndem/XM6Bar/releases/latest/download/XM6Bar.zip), unzip it in Downloads and run `~/Downloads/XM6Bar/install.sh`.
 
-For a manual install, [download XM6Bar.zip](https://github.com/umrndem/XM6Bar/releases/latest/download/XM6Bar.zip), unzip it in Downloads and run `~/Downloads/XM6Bar/install.sh`. Both methods fetch six [product photos](ASSETS.md) from Sony, verify their checksums and create the app icon on your Mac.
+### First connection
 
-XM6 Bar uses ad hoc signing and has no Apple notarization. macOS may ask for approval or request Bluetooth access again after an update.
+Pair the headphones in **System Settings → Bluetooth** and allow XM6 Bar to use Bluetooth when prompted. You can close Terminal. The app starts at login, appears when the headphones connect and hides when they disconnect.
 
-## Day to day
+Both methods install into `~/Applications` without sudo. Setup downloads and verifies [six product photos from Sony](ASSETS.md). The app works offline afterward. It’s ad hoc signed and hasn’t been notarized by Apple. macOS may ask for approval.
 
-- Click **WORN** or **NOT WORN** in the menu bar to adjust sound and playback. Click the wear timer beside the headphone photo to open the **Wear Log**.
-- Choose **Ambient** to adjust how much you hear around you and turn on Focus on Voice.
-- In **Standard** listening mode, turn on **Equalizer** and click **Edit EQ**. The switch recalls the last supported preset from this connection, or Custom on first use.
-- Choose **Rock**, **Jazz**, a Sony preset or a saved profile. You hear changes as you move the sliders. **On XM6** shows the latest reading and **Original** shows where you started.
-- Click **Apply** to keep the preview. **Back**, Escape or closing the panel restores the original EQ. **Revert** restores it and keeps the editor open. **Save on Mac** stores a separate local copy in one of five slots.
-- Right-click the menu bar item for **Wear Log** and **Battery Log**. Each keeps the last 50 changes in memory. Copy a log before quitting if you want to keep it.
+**Headphone color** is automatic. Black is the default photo until a recognized [finish code](ASSETS.md#how-automatic-selection-works) arrives. Choose **… → Headphone Photo** to override it.
 
-Keep the headphones connected while previewing. Previews use the headphones’ Custom slot. If Bluetooth drops during an edit, the headphones can retain the preview. Reconnect and choose **Previous Custom** in the profile menu, then **Apply** to restore the saved curve. This recovery copy lasts until XM6 Bar quits.
+## Demo
 
-The wear label shows what the headphones report, so a false detection is visible too. Charging shows the headset’s status flag. Neither is a raw sensor measurement.
+<details>
+<summary>Play the silent demo here · 26 seconds</summary>
+
+![XM6 Bar switches between light and dark Liquid Glass, reports headset removal, adjusts ambient sound and previews EQ changes before asking whether to save](docs/media/demo.webp)
+
+</details>
+
+[Download the full HD video (MP4)](https://github.com/umrndem/XM6Bar/releases/download/v2.4/XM6Bar-demo.mp4) · [View on GitHub](docs/media/XM6Bar-demo.mp4)
+
+The screenshots and video show the native AppKit panel with sample readings. The menu bar, profile menu and pointer are simulated. The app follows your Mac’s appearance and Reduce Motion settings.
+
+## Why I built it
+
+My headphones sometimes kept playing after I took them off. Once, they were on my desk with both earcups facing up and still reporting **WORN**. I wrote a little Terminal log to catch the exact moment that changed. It grew into XM6 Bar.
+
+Click **WORN** or **NOT WORN**, then click the timer beside the photo to open the **Wear Log**. Right-click the menu bar item for the **Battery Log**. Each keeps up to 50 changes in memory. The wear label shows what the headphones report, including any false detections.
+
+## Tuning the sound
+
+- Choose **Ambient** to adjust how much you hear around you or enable **Focus on Voice**.
+- In **Standard** listening mode, turn on **Equalizer** and open **Edit EQ**. Choose a starting point like Rock or Jazz, then drag any of the ten bands to hear the change live.
+- **Apply** keeps the confirmed EQ immediately. **Revert** restores your starting sound and keeps the editor open. **Save on Mac** stores a separate copy in one of five local slots.
+- With unsaved changes, **Back** or **Escape** offers **Save**, **Discard** or **Cancel**. Check **Don’t ask again** to remember Save or Discard on this Mac. Cancel keeps you in the editor. To bring back the question, choose **… → Ask Before Leaving EQ**.
+
+<details>
+<summary>See the save prompt</summary>
+
+<img src="docs/media/save-eq.png" alt="Save EQ changes with an unchecked Don’t ask again checkbox and Discard, Cancel and Save buttons" width="360">
+
+</details>
+
+<details>
+<summary>What happens if I close the panel or Bluetooth drops?</summary>
+
+Clicking outside the panel rolls back an unapplied preview. Keep the headphones connected until the original sound returns.
+
+Live edits use the headphones’ Custom slot. A disconnect can leave a preview on the headset. If **Previous Custom** appears after reconnecting, choose it and click **Apply** to recover the saved curve before quitting XM6 Bar.
+
+</details>
 
 ## Uninstall
+
+For a Homebrew install, run
+
+```sh
+brew uninstall --cask xm6bar
+```
+
+For a direct or source install, run
 
 ```sh
 ~/.local/bin/uninstall-XM6Bar
 ```
 
-This removes the app, login service and Terminal tools. Your local EQ profiles stay on your Mac.
+Both remove the app, login service and Terminal tools. Your saved EQ profiles stay on your Mac.
 
-[How it works, Terminal commands, builds and credits](DEVELOPMENT.md) · [MIT license for code](LICENSE) · [Sony product photos](ASSETS.md)
+[Terminal commands, builds and protocol credits](DEVELOPMENT.md) · [Report an issue](https://github.com/umrndem/XM6Bar/issues) · [MIT license for code](LICENSE)
 
 Independent project. Sony does not develop or endorse XM6 Bar.

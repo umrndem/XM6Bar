@@ -14,7 +14,7 @@ The small graph and **On XM6** use the ten gains from the current headset report
 
 The profile name is inferred only when all ten reported Custom gains match. A headset reporting Off or a built-in Sony preset keeps that identity even if its curve matches. The switch selects a preset without writing band data. The editor keeps the opening preset and curve separate from the preview. From a factory preset it first selects Custom and reads all ten saved bands before writing any gains. The switch to Custom can briefly be audible. Preview is unavailable for a preset that cannot be reselected or an incomplete starting curve.
 
-Apply becomes available when the current report matches the target preset and every gain. Back and panel dismissal restore the old Custom gains before switching back to the original preset. A disconnect or other controller turning EQ off cancels pending work. Previous Custom gives you an explicit recovery option for an interrupted band edit while the app is still running. No command is replayed automatically on reconnect.
+Apply becomes available when the current report matches the target preset and every gain. Back and Escape ask what to do with a draft. Save uses the same verified path as Apply. Discard and outside dismissal restore the old Custom gains before switching back to the original preset. Cancel stays in the editor. The “Don’t ask again” checkbox stores the selected Save or Discard action in macOS preferences. The More menu allows you to reset it. A disconnect or other controller turning EQ off cancels pending work. Previous Custom gives you an explicit recovery option for an interrupted band edit while the app is still running. No command is replayed automatically on reconnect.
 
 ## Terminal
 
@@ -29,7 +29,7 @@ The log menus show the 12 newest entries. Copy Log includes up to 50. The chargi
 
 ## Build and test
 
-Use a Mac with Xcode Command Line Tools and the macOS 27 SDK. Python 3 is used for the Terminal test. From the source folder, run the following.
+The Homebrew cask uses Apple’s Command Line Tools and runs `make install-user`. Builds with the macOS 26 SDK or newer can use native Liquid Glass on compatible systems. The macOS 27 SDK adds interactive glass. Earlier SDKs build the visual effect fallback. To run all development tests, use the macOS 27 SDK and Python 3. From the source folder, run the following.
 
 ```sh
 make test check-menu
@@ -42,7 +42,7 @@ The first build needs Internet access to download six [Sony product photos](ASSE
 
 ## Package a release
 
-Run `./package.sh` to test the app and build a universal archive for Apple silicon and Intel Macs. Upload `XM6Bar.zip`, `XM6Bar.zip.sha256` and `get.sh` from `dist/` together to the matching GitHub release. The download script verifies the archive checksum before installation. The release installer fetches the photos and generates the icon just as a source build does. The binaries use ad hoc signing and have no Apple notarization.
+Run `./package.sh` to test the app and build a universal archive for Apple silicon and Intel Macs. Upload `XM6Bar.zip`, `XM6Bar.zip.sha256` and `get.sh` from `dist/` to the matching GitHub release along with the demo MP4. Pin the corresponding source commit and the SHA-256 of its GitHub archive in the [Homebrew cask](https://github.com/umrndem/homebrew-tap/blob/main/Casks/xm6bar.rb). The download script verifies the archive checksum before installation. The release installer fetches the photos and generates the icon just as a source build does. The binaries use ad hoc signing and have no Apple notarization.
 
 ## Protocol references
 
