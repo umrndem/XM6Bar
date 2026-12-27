@@ -1,0 +1,9 @@
+/build/
+/xm6
+/test_sensor
+/dist/
+*.dSYM/
+.DS_Store
+
+# Fetched directly from Sony by the build or installer.
+/photos/*.png

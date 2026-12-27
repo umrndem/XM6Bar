@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.xm6.wearmonitor</string>
+<key>CFBundleName</key><string>XM6</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Read the wear status of your connected Sony WH-1000XM6 headphones.</string>
+</dict></plist>

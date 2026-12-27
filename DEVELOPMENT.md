@@ -1,0 +1,52 @@
+# Working on XM6 Bar
+
+## How it works
+
+The app connects to the Sony control service over Bluetooth RFCOMM on a Mac that is already paired. The Bluetooth name must be WH-1000XM6 or XM6. It listens for wear events, checks periodically for missed changes and drops the wear reading after 3.5 seconds without a report. Each connection has its own session identifier. The app discards replies and queued changes from previous connections. Its local status port only answers read requests. The Terminal viewer shares that connection.
+
+Controls stay disabled until the headset reports the corresponding setting. The app checks each change against a notification or a fresh reading. A transport acknowledgement alone does not count. Some firmware gives an ambiguous response for ANC versus Off. In that case the selector can remain unselected. Background Music and its room selector require a positive availability response. If a feature is unavailable, try Standard mode or check the setting in Sound Connect.
+
+Dragging a slider replaces superseded requests. Saving a Mac profile is local. Loading one previews it on the headset. Animations follow the macOS Reduce Motion preference. Firmware, pairing, audio routing, sensor calibration and power settings are outside the write list. The app makes no Internet requests. The menu bar panel resizes around the available controls, keeps its top edge under the menu bar and scrolls on short displays. The installer uses a per-user LaunchAgent and needs no administrator access.
+
+## Equalizer profiles
+
+The small graph and **On XM6** use the ten gains from the current headset report. **Copy Status** includes the reported bands. A missing curve stays unavailable. The profile picker offers Rock, Jazz, Pop, Hip-Hop, Electronic, R&B, Acoustic, Classical, Bass Boost, Vocal, Podcast and Flat. These are starting points designed for XM6 Bar. They have no Sony preset numbers.
+
+The profile name is inferred only when all ten reported Custom gains match. A headset reporting Off or a built-in Sony preset keeps that identity even if its curve matches. The switch selects a preset without writing band data. The editor keeps the opening preset and curve separate from the preview. From a factory preset it first selects Custom and reads all ten saved bands before writing any gains. The switch to Custom can briefly be audible. Preview is unavailable for a preset that cannot be reselected or an incomplete starting curve.
+
+Apply becomes available when the current report matches the target preset and every gain. Back and panel dismissal restore the old Custom gains before switching back to the original preset. A disconnect or other controller turning EQ off cancels pending work. Previous Custom gives you an explicit recovery option for an interrupted band edit while the app is still running. No command is replayed automatically on reconnect.
+
+## Terminal
+
+```sh
+~/.local/bin/xm6           # Live wear display. Press q to exit.
+~/.local/bin/xm6 --once    # One fresh reading
+~/.local/bin/xm6 --plain   # Timestamped changes until Control-C
+~/.local/bin/xm6 --demo    # Simulated events without headphones
+```
+
+The log menus show the 12 newest entries. Copy Log includes up to 50. The charging flag distinguishes charging, idle, complete and unknown. [Sony’s charging guide](https://helpguide.sony.net/mdr/2984/v1/en/contents/TP1001856824.html) describes an approximate limit during use.
+
+## Build and test
+
+Use a Mac with Xcode Command Line Tools and the macOS 27 SDK. Python 3 is used for the Terminal test. From the source folder, run the following.
+
+```sh
+make test check-menu
+./install.sh
+```
+
+The tests use simulated Bluetooth frames, mock devices and offline rendering. Session tests cover replies arriving after a reconnect, stalled commands and stale status. Window tests exercise menu focus, dismissal, short displays and multiple monitors. They do not alter a headset. The optional test_glass.m program presents a temporary panel with sample values. The installed app is in ~/Applications. Run build/inspect to see its current status. If you quit the service, open the app again or run `launchctl kickstart gui/$(id -u)/local.xm6.wear.menu`.
+
+The first build needs Internet access to download six [Sony product photos](ASSETS.md). The build verifies each file against `photos/SHA256SUMS` and generates the app icon locally. The installed app works offline.
+
+## Package a release
+
+Run `./package.sh` to test the app and build a universal archive for Apple silicon and Intel Macs. Upload `XM6Bar.zip`, `XM6Bar.zip.sha256` and `get.sh` from `dist/` together to the matching GitHub release. The download script verifies the archive checksum before installation. The release installer fetches the photos and generates the icon just as a source build does. The binaries use ad hoc signing and have no Apple notarization.
+
+## Protocol references
+
+- [XM6 Control](https://github.com/ruimartins23/xm6-control/blob/3c5afa7ebc32d0c808b846bb2fc779c5de030eff/Sources/SonyHeadphonesKit/Protocol/Commands.swift) documents the sound controls, EQ and playback settings.
+- [libmdr](https://github.com/mos9527/SonyHeadphonesClient/blob/5e02de265e1256f0ae4fe5788495de4c1460a9e2/libmdr/include/mdr/Generated/ProtocolV2T1.hpp) describes the device info, battery and audio status fields.
+- [omarchy-headphones](https://github.com/ncr/omarchy-headphones/blob/main/PROTOCOL.md) documents wear and noise notifications.
+- [WH-1000XM6 Sound Connect examples](https://recordingnow.com/blog/sony-wh-1000xm6-review/) show the EQ frequency labels.
