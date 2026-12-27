@@ -61,14 +61,19 @@ static NSRect xm6PanelFrame(NSRect anchor, NSRect available, NSSize size) {
     self.title=@"XM6 Bar";
     self.collectionBehavior=NSWindowCollectionBehaviorMoveToActiveSpace|NSWindowCollectionBehaviorFullScreenAuxiliary|NSWindowCollectionBehaviorTransient;
     self.delegate=self;
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 260000
     if(@available(macOS 26.0,*)) {
         NSGlassEffectView *surface=[[NSGlassEffectView alloc] initWithFrame:body.bounds];
         surface.style=NSGlassEffectViewStyleRegular;
         surface.cornerRadius=28;
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 270000
         if(@available(macOS 27.0,*)) surface.effectIsInteractive=YES;
+#endif
         surface.contentView=_viewport;
         self.contentView=surface;
-    } else {
+    } else
+#endif
+    {
         NSVisualEffectView *surface=[[NSVisualEffectView alloc] initWithFrame:body.bounds];
         surface.material=NSVisualEffectMaterialPopover;
         surface.blendingMode=NSVisualEffectBlendingModeBehindWindow;

@@ -1,4 +1,4 @@
-#!/bin/zsh
+#!/bin/zsh -f
 set -eu
 cd "${0:A:h}"
 app='build/XM6 Bar.app'

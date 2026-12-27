@@ -11,10 +11,14 @@ test: xm6
 	./test_sensor
 	python3 test_terminal.py
 
-.PHONY: menu check-menu
+.PHONY: menu install-user check-menu
 menu: xm6
 	./build-menu.sh
 	clang -fobjc-arc -framework Foundation inspect.m -o build/inspect
+
+install-user: export PATH := /usr/bin:/bin:/usr/sbin:/sbin
+install-user: menu
+	./install.sh
 
 check-menu: menu
 	for test in eq modes frame controls transactions drag; do \
