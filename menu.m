@@ -42,7 +42,8 @@ static Detail forDisplay(State state) {
 static BOOL sameSettings(Detail a, Detail b) {
     return a.percent==b.percent && a.charge==b.charge && a.finish==b.finish &&
         a.mode==b.mode && a.level==b.level && a.voice==b.voice &&
-        a.volume==b.volume && a.pause==b.pause && a.eq==b.eq && a.hasBands==b.hasBands &&
+        a.volume==b.volume && a.pause==b.pause && a.autoPowerOff==b.autoPowerOff &&
+        a.eq==b.eq && a.hasBands==b.hasBands &&
         (!a.hasBands || !memcmp(a.gains,b.gains,sizeof a.gains)) &&
         a.modes.bgm==b.modes.bgm && a.modes.room==b.modes.room &&
         a.modes.chat==b.modes.chat && a.modes.cinema==b.modes.cinema &&
@@ -220,6 +221,7 @@ static CFDataRef snapshot(CFMessagePortRef port, SInt32 msg, CFDataRef data, voi
         @"barPhoto":@(item.visible && barPhoto && item.button.image==barPhoto && !barPhoto.isTemplate),
         @"barFinish":(barPhoto ? (finishKey(barChoice) ? finishName(barChoice) : @"Black") : @""),
         @"photoSource":(!barPhoto ? @"None" : manualPhoto(d.finish) ? @"Manual" : finishKey(d.finish) ? @"Detected" : @"Default"),
+        @"autoPowerOff":@(d.autoPowerOff),
         @"volume":@(d.volume),@"eq":xm6EQName(d.eq),@"chat":@(d.modes.chat),@"reportedBands":@(d.hasBands ? 10 : 0),
         @"listening":listeningName(listeningMode(d.modes)),@"room":@(d.modes.room),@"bgmAvailable":@(d.modes.bgmAvailable),
         @"batteryEvents":@(panel.batteryLog.count),@"wearEvents":@(panel.wearLog.count),

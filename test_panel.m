@@ -47,6 +47,12 @@ int main(void) {
         assert(acceptDetail(&sound,av,sizeof av) && acceptDetail(&sound,chat,sizeof chat));
         assert(acceptDetail(&sound,eq,sizeof eq) && acceptDetail(&sound,vol,sizeof vol));
         [panel refresh:Worn detail:fresh() since:now()-318 at:NSDate.date];
+        assert(!panel.autoPowerOff.enabled && panel.autoPowerOff.selectedTag==-1);
+        assert(acceptDetail(&sound,(UInt8[]){0x27,5,0x10,0},4));
+        [panel refresh:Worn detail:fresh() since:now()-318 at:NSDate.date];
+        assert(panel.autoPowerOff.enabled && panel.autoPowerOff.selectedTag==1);
+        assert([panel.summary containsString:@"Auto Power Off: When Not Worn"]);
+        assert(NSContainsRect(panel.voiceGroup.bounds,panel.autoPowerOff.frame));
         __block int click=0;
         __block Control key=0;
         __block int val=0;
@@ -55,7 +61,7 @@ int main(void) {
         assert(panel.volumeSlider.enabled && panel.eq.enabled && panel.chat.enabled && panel.pause.enabled);
         assert(panel.ambientRows.hidden && !panel.presetRow.hidden && !panel.eqGraph.hidden);
         CGFloat standardHeight=NSHeight(panel.view.frame);
-        assert(standardHeight==438 && NSMaxY(panel.voiceGroup.frame)==standardHeight-14);
+        assert(standardHeight==478 && NSMaxY(panel.voiceGroup.frame)==standardHeight-14);
         assert(panel.wearHistory.action==@selector(showWearLog:));
         assert(!panel.logArrow.hidden && NSMinX(panel.logArrow.frame)>NSMinX(panel.elapsed.frame));
         [panel refreshClock:Worn since:now()-3617 at:NSDate.date];
@@ -79,6 +85,9 @@ int main(void) {
         draw(@"build/black-light.png",NSAppearanceNameAqua);
         panel.pause.state=NSControlStateValueOff;
         [panel changed:panel.pause]; assert(click==4 && key==ChangePause && val==0);
+        [panel.autoPowerOff selectItemWithTag:0];
+        [panel changed:panel.autoPowerOff]; assert(click==5 && key==ChangeAutoPowerOff && val==0);
+        assert([panel.summary containsString:@"Auto Power Off: When Not Worn"]);
         [panel refresh:Worn detail:fresh() since:now()-318 at:NSDate.date];
         __block int sends=0;
         panel.editor.send=^(NSData *curve){assert(xm6EQSetBands(curve)); sends++;};
@@ -151,7 +160,7 @@ int main(void) {
         puts("PASS compact layouts, direct wear log, timer, Ambient, Standard, Background Music and Cinema");
         [panel refresh:Waiting detail:music since:now() at:nil];
         assert(!panel.chat.enabled && !panel.volumeSlider.enabled && !panel.noise.enabled && !panel.listening.enabled);
-        assert(click==4);
+        assert(click==5 && !panel.autoPowerOff.enabled);
         puts("PASS control mappings, user actions, no writes from refresh, gated controls");
         for (NSNumber *c in @[@1,@3,@5,@6,@8,@13]) {
             product[3]=c.unsignedCharValue;

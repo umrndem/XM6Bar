@@ -85,6 +85,7 @@
             if(![self read:NoiseStatus forAction:a]) return NO;
             break;
         case ChangePause: if(![self read:PauseStatus forAction:a]) return NO; break;
+        case ChangeAutoPowerOff: if(![self read:AutoPowerOffStatus forAction:a]) return NO; break;
         case ChangeChat: if(![self read:ChatStatus forAction:a]) return NO; break;
         case ChangeVolume: if(![self read:VolumeStatus forAction:a]) return NO; break;
         case ChangeListening: case ChangeRoom: case ChangeEQ: case ChangeBands:

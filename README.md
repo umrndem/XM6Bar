@@ -28,13 +28,13 @@ Without developer tools, paste this block into Terminal. It checks the versioned
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   cd "$tmp"
-  curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/umrndem/XM6Bar/releases/download/v2.6/get.sh -o get.sh
-  echo 'ae591eba2aec7515b2ce9cd7e57c91da83a33d22fab9f10622ed2234ab84df44  get.sh' | shasum -a 256 -c -
+  curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/umrndem/XM6Bar/releases/download/v2.7/get.sh -o get.sh
+  echo '76b3bf2506bfa3d0e3412dc405eab3da851c8eed8f58debd0f58ba5218d8cb90  get.sh' | shasum -a 256 -c -
   /bin/zsh -f get.sh
 )
 ```
 
-[Inspect the installer](package.sh) · [Download the ZIP](https://github.com/umrndem/XM6Bar/releases/download/v2.6/XM6Bar.zip)
+[Inspect the installer](package.sh) · [Download the ZIP](https://github.com/umrndem/XM6Bar/releases/download/v2.7/XM6Bar.zip)
 
 ### Ask your agent
 
@@ -69,7 +69,7 @@ Both methods install into `~/Applications` without sudo. Setup retrieves [six So
 
 </details>
 
-[Download the demo (1080p, 60 fps, MP4)](https://github.com/umrndem/XM6Bar/releases/download/v2.6/XM6Bar-demo.mp4)
+[Download the demo (1080p, 60 fps, MP4)](https://github.com/umrndem/XM6Bar/releases/download/v2.7/XM6Bar-demo.mp4)
 
 The screenshots and video show the native AppKit panel with sample readings. The menu bar, profile menu and pointer are simulated. The app follows your Mac’s appearance and Reduce Motion settings.
 
@@ -82,6 +82,8 @@ I wrote a Terminal tool to read the sensor. It said **WORN**. I added timestamps
 Click the wear timer for the **Wear Log** or the battery percentage for the **Battery Log**. Both open inside the same panel and show the latest 50 changes, grouped by day. The wear label shows what the headphones report, including false detections.
 
 Click the **gear** or right-click the menu bar icon to open **Settings**. Use **Back** or **Escape** to return.
+
+**Auto Power Off** sits below **Pause on Removal**. Choose **When Not Worn** to turn the headphones off after [15 minutes off your head](https://helpguide.sony.net/mdr/2984/v1/en/contents/TP1001861255.html), or **Never** to turn them off manually. You can keep automatic pausing on with either choice.
 
 <p align="center">
   <a href="docs/media/settings.png"><img src="docs/media/settings.png" width="32%" alt="Settings inside the XM6 Bar panel"></a>

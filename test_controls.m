@@ -50,7 +50,7 @@ int main(void) {
         Detail d=emptyDetail();
         for (NSData *report in @[PACK(0x67,25,1,1,1,0,9,0,0),PACK(0xa7,32,12),
             PACK(0x57,4,0x30,0),PACK(0xf7,12,1,1),PACK(0xe7,9,1,1),PACK(0xe7,4,1),
-            PACK(0x23,0,88,0),PACK(0xf7,1,0)])
+            PACK(0x23,0,88,0),PACK(0xf7,1,0),PACK(0x27,5,0x10,0)])
             CHECK(acceptDetail(&d,report.bytes,report.length));
         d=currentDetail(d);
         CHECK(d.percent==88 && d.pause==1 && listeningMode(d.modes)==0);
@@ -69,11 +69,13 @@ int main(void) {
             {ChangeLevel,9,20,21,NoiseStatus}, {ChangeVoice,0,1,2,NoiseStatus},
             {ChangeVolume,12,30,31,VolumeStatus}, {ChangeEQ,0x30,0x31,0xa1,EQStatus},
             {ChangeChat,0,1,2,ChatStatus}, {ChangeListening,0,2,3,CinemaStatus},
-            {ChangeRoom,1,0,3,BackgroundStatus}, {ChangePause,1,0,2,PauseStatus}
+            {ChangeRoom,1,0,3,BackgroundStatus}, {ChangePause,1,0,2,PauseStatus},
+            {ChangeAutoPowerOff,1,0,2,AutoPowerOffStatus}
         };
         NSArray *replies=@[PACK(0x69,25,1,1,0,0,9),PACK(0x67,25,1,1,1,0,20),
             PACK(0x69,25,1,1,1,1,9),PACK(0xa9,32,30),PACK(0x57,4,0x31,0),
-            PACK(0xf9,12,0,1),PACK(0xe7,4,0),PACK(0xe9,9,0,0),PACK(0xf9,1,1)];
+            PACK(0xf9,12,0,1),PACK(0xe7,4,0),PACK(0xe9,9,0,0),PACK(0xf9,1,1),
+            PACK(0x29,5,0x11,0)];
         for (size_t i=0; i<sizeof cases/sizeof *cases; ++i) {
             struct Case c=cases[i];
             Detail before=c.kind==ChangeRoom ? bg : d;
@@ -91,11 +93,18 @@ int main(void) {
                 case BackgroundStatus: before.modes.bgmStamp-=66; break;
                 case CinemaStatus: before.modes.cinemaStamp-=66; break;
                 case PauseStatus: before.pauseStamp-=76; break;
+                case AutoPowerOffStatus: before.autoPowerOffStamp-=76; break;
                 default: CHECK(NO);
             }
             CHECK(!planChange(currentDetail(before),c.kind,c.target));
         }
         testCurve(d);
+        Detail manual=d;
+        CHECK(acceptDetail(&manual,(UInt8[]){0x29,5,0x11,0},4));
+        CHECK(manual.autoPowerOff==0 && manual.pause==1 && manual.percent==88);
+        verify(planChange(manual,ChangeAutoPowerOff,1).firstObject,AutoPowerOffStatus,PACK(0x27,5,0x10,0));
+        CHECK(!acceptDetail(&manual,(UInt8[]){0x27,5,0x04,0},4));
+        CHECK(manual.autoPowerOff<0 && !planChange(manual,ChangeAutoPowerOff,1));
         Detail pausedOff=d; pausedOff.pause=0;
         verify(planChange(pausedOff,ChangePause,1).firstObject,PauseStatus,PACK(0xf7,1,0));
         CHECK(!planChange(bg,ChangeEQ,0x31) && !planChange(cinema,ChangeRoom,0));
@@ -123,6 +132,6 @@ int main(void) {
             PACK(0x58,4,0xa1,10,0,2,4,5,6,7,8,9,10,12)]) {
             CHECK(verificationFor(bad)==ReadCount && !matchesReport(bad,d));
         }
-        puts("PASS all ten controls, pause inversion, custom EQ verification, stale and duplicate changes");
+        puts("PASS all eleven controls, auto power off, pause inversion, custom EQ verification, stale and duplicate changes");
     }
 }

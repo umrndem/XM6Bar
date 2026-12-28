@@ -167,6 +167,7 @@ static void watch(IOBluetoothDevice *device) {
             if(i%15==0 || (panelOpen && i%3==0 && !changeWaiting)) [monitor poll:ChargeStatus];
             if(i%10==1) [monitor poll:NoiseStatus];
             if(i%30==2) [monitor poll:PauseStatus];
+            if(i%30==3 || (panelOpen && i%5==3 && !changeWaiting)) [monitor poll:AutoPowerOffStatus];
             if(i%15==1 || (panelOpen && !changeWaiting)) [monitor poll:VolumeStatus];
             if(i%25==2) [monitor poll:EQStatus];
             if(i%25==3) [monitor poll:ChatStatus];

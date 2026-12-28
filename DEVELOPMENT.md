@@ -6,7 +6,9 @@ The app connects to the Sony control service over Bluetooth RFCOMM on a Mac that
 
 Controls stay disabled until the headset reports the corresponding setting. The app checks each change against a notification or a fresh reading. A transport acknowledgement alone does not count. Some firmware gives an ambiguous response for ANC versus Off. In that case the selector can remain unselected. Background Music and its room selector require a positive availability response. If a feature is unavailable, try Standard mode or check the setting in Sound Connect.
 
-Dragging a slider replaces superseded requests. Saving a Mac profile is local. Loading one previews it on the headset. Animations follow the macOS Reduce Motion preference. Firmware, pairing, audio routing, sensor calibration and power settings are outside the write list. The app makes no Internet requests. The menu bar panel resizes around the available controls, keeps its top edge under the menu bar and scrolls on short displays. The installer uses a per-user LaunchAgent and needs no administrator access.
+**Auto Power Off** reads the headset’s wear-based shutdown preference at connection and periodically thereafter. The app also listens for changes from Sound Connect. Before writing, it reads the setting again and accepts only the two known WH-1000XM6 modes with the expected last-selection field. Missing or unsupported settings disable the picker. Choosing **Never** leaves Pause on Removal and wear detection independent. No preference is written on launch or reconnect.
+
+Dragging a slider replaces superseded requests. Saving a Mac profile is local. Loading one previews it on the headset. Animations follow the macOS Reduce Motion preference. Firmware, pairing, audio routing, sensor calibration and immediate shutdown are outside the write list. The app makes no Internet requests. The menu bar panel resizes around the available controls, keeps its top edge under the menu bar and scrolls on short displays. The installer uses a per-user LaunchAgent and needs no administrator access.
 
 ## Equalizer profiles
 
@@ -46,6 +48,7 @@ Run `./package.sh` to test the app and build a universal archive for Apple silic
 
 ## Protocol references
 
+- [libmdr’s wear-based power setting](https://github.com/mos9527/SonyHeadphonesClient/blob/db0ae2574d8f8e1407e8ea28a7ee87db9dde1c24/libmdr/src/HeadphonesV2.cpp#L738-L749) and [Sony’s WH-1000XM6 guide](https://helpguide.sony.net/mdr/2984/v1/en/contents/TP1001861255.html) describe the setting and the 15-minute delay.
 - [XM6 Control](https://github.com/ruimartins23/xm6-control/blob/3c5afa7ebc32d0c808b846bb2fc779c5de030eff/Sources/SonyHeadphonesKit/Protocol/Commands.swift) documents the sound controls, EQ and playback settings.
 - [libmdr](https://github.com/mos9527/SonyHeadphonesClient/blob/5e02de265e1256f0ae4fe5788495de4c1460a9e2/libmdr/include/mdr/Generated/ProtocolV2T1.hpp) describes the device info, battery and audio status fields.
 - [omarchy-headphones](https://github.com/ncr/omarchy-headphones/blob/main/PROTOCOL.md) documents wear and noise notifications.

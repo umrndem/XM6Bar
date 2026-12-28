@@ -10,16 +10,24 @@ static BOOL recentReport(double stamp,double t,double lifespan) {
 }
 enum { NoiseReportLifetime=32 };
 typedef struct {
-    int percent, charge, level, voice, pause, finish;
+    int percent, charge, level, voice, pause, finish, autoPowerOff;
     NoiseMode mode;
-    double batteryStamp, noiseStamp, pauseStamp, eqStamp, volumeStamp;
+    double batteryStamp, noiseStamp, pauseStamp, eqStamp, volumeStamp, autoPowerOffStamp;
     int eq, volume;
     BOOL hasBands;
     int8_t gains[10];
     AudioModes modes;
 } Detail;
 static Detail emptyDetail(void) {
-    return (Detail){.finish=-1,.percent=-1,.charge=-1,.level=-1,.voice=-1,.pause=-1,.volume=-1,.eq=-1,.modes=emptyModes()};
+    return (Detail){.finish=-1,.percent=-1,.charge=-1,.level=-1,.voice=-1,.pause=-1,.autoPowerOff=-1,.volume=-1,.eq=-1,.modes=emptyModes()};
+}
+// MDR v2 Auto Power Off with wearing detection. The final byte is a
+// separate last-selection field. Only accept the XM6's known layout.
+static BOOL validAutoPowerOff(const UInt8 *b,size_t n) {
+    return n==4 && b[1]==0x05 && (b[2]==0x10 || b[2]==0x11) && b[3]==0;
+}
+static NSString *autoPowerOffName(int value) {
+    return value==1 ? @"When Not Worn" : value==0 ? @"Never" : @"Unavailable";
 }
 // MDR v2 CONNECT_RET_DEVICE_INFO / SERIES_AND_COLOR_INFO.
 // These are the WH-1000XM6 Sound Connect artwork codes (see ASSETS.md).
@@ -64,6 +72,16 @@ static BOOL acceptDetail(Detail *d, const UInt8 *b, size_t n) {
         d->percent=b[2];
         d->charge=b[3];
         d->batteryStamp=now();
+        return YES;
+    }
+    if ((b[0]==0x27 || b[0]==0x29) && b[1]==0x05) {
+        if(!validAutoPowerOff(b,n)) {
+            d->autoPowerOff=-1;
+            d->autoPowerOffStamp=0;
+            return NO;
+        }
+        d->autoPowerOff=b[2]==0x10;
+        d->autoPowerOffStamp=now();
         return YES;
     }
     if ((b[0]==0xf7 || b[0]==0xf9) && b[1]==1 && n==3 && b[2]<=1) {

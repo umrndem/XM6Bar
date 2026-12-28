@@ -224,7 +224,7 @@ static NSPopUpButton *pickerAt(NSView *g,CGFloat y,NSString *name,Control kind,N
     for(NSNumber *number in codes) {
         int code=number.intValue;
         NSString *title=kind==ChangeListening ? listeningName(code) : kind==ChangeRoom ? roomName(code) :
-            xm6EQName(code);
+            kind==ChangeAutoPowerOff ? autoPowerOffName(code) : xm6EQName(code);
         [picker addItemWithTitle:title]; picker.lastItem.tag=code;
     }
     [picker addItemWithTitle:@"Unavailable"]; picker.lastItem.tag=-1;
@@ -281,7 +281,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
 - (void)endEditingSound;
 @property NSSegmentedControl *noise;
 @property NSSwitch *focus,*chat,*pause;
-@property NSPopUpButton *eq,*listening,*room;
+@property NSPopUpButton *eq,*listening,*room,*autoPowerOff;
 @property AudioSlider *volumeSlider,*levelSlider;
 @property WearView *eqRow,*roomRow;
 @property int shownFinish;
@@ -295,7 +295,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
 @end
 @implementation WearPanel
 - (void)loadView {
-    WearView *v=[[WearView alloc] initWithFrame:NSMakeRect(0,0,364,518)];
+    WearView *v=[[WearView alloc] initWithFrame:NSMakeRect(0,0,364,558)];
     self.view=v;
     _mainContent=[[WearView alloc] initWithFrame:v.bounds];
     _mainContent.wantsLayer=YES;
@@ -404,12 +404,17 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
         entry.tag=tag++; entry.representedObject=genre;
         entry.toolTip=[NSString stringWithUTF8String:xm6Profile(genre)->description];
     }
-    SoundGroup *voice=_voiceGroup=groupAt(_mainContent,424,80,@[@40]);
+    SoundGroup *voice=_voiceGroup=groupAt(_mainContent,424,120,@[@40,@80]);
     rowHeading(voice,0,@"quote.bubble",@"Speak-to-Chat");
     _chat=switchAt(voice,0,@"Speak-to-Chat",ChangeChat,self);
     rowHeading(voice,40,@"pause.circle",@"Pause on Removal");
     _pause=switchAt(voice,40,@"Pause on Removal",ChangePause,self);
     _pause.toolTip=@"Pause when removed and resume when worn";
+    rowHeading(voice,80,@"power",@"Auto Power Off");
+    _autoPowerOff=pickerAt(voice,80,@"Auto Power Off",ChangeAutoPowerOff,@[@1,@0],self);
+    _autoPowerOff.toolTip=@"When Not Worn turns the headphones off after 15 minutes off your head. Never keeps them on until you turn them off.";
+    _autoPowerOff.accessibilityHelp=_autoPowerOff.toolTip;
+    syncPicker(_autoPowerOff,-1,NO);
     _sections=@[noise,sound,voice];
     _editor=[[CurveEditor alloc] initWithFrame:NSMakeRect(0,116,364,366)];
     _editor.hidden=YES;
@@ -440,7 +445,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
         _soundGroup.needsDisplay=YES;
     }
     CGFloat voiceY=NSMaxY(_soundGroup.frame)+10;
-    moveGroup(_voiceGroup,NSMakeRect(14,voiceY,336,80));
+    moveGroup(_voiceGroup,NSMakeRect(14,voiceY,336,120));
     CGFloat height=_editor.hidden ? NSMaxY(_voiceGroup.frame) : NSMaxY(_editor.frame);
     [_mainContent setFrameSize:NSMakeSize(364,height+14)];
     NSSize size=NSMakeSize(364,(_detailPane ? NSMaxY(_detailPane.frame) : height)+14);
@@ -755,6 +760,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     if(moving==ChangeLevel) d.level=_adjustment.value;
     if(moving==ChangeVoice) d.voice=_adjustment.value;
     if(moving==ChangePause) d.pause=_adjustment.value;
+    if(moving==ChangeAutoPowerOff) d.autoPowerOff=_adjustment.value;
     if(moving==ChangeEQ) d.eq=_adjustment.value;
     if(moving==ChangeChat) d.modes.chat=_adjustment.value;
     if(moving==ChangeRoom) d.modes.room=_adjustment.value;
@@ -811,6 +817,7 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     _chat.toolTip=d.modes.chat<0 ? @"Status unavailable" : @"Pause playback when you speak";
     _pause.enabled=edit && canEdit(d,ChangePause);
     _pause.state=d.pause==1 ? NSControlStateValueOn : NSControlStateValueOff;
+    syncPicker(_autoPowerOff,d.autoPowerOff,edit && canEdit(d,ChangeAutoPowerOff));
     [self layoutSections];
 }
 // Build on demand from the latest confirmed report. Never copy an
@@ -820,6 +827,6 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     int mode=listeningMode(d.modes);
     NSString *volume=d.volume<0 ? @"—" : [NSString stringWithFormat:@"%d%%",(int)lround(100.*d.volume/30)];
     NSString *level=d.level<0 ? @"—" : [NSString stringWithFormat:@"%d/20",d.level];
-    return [NSString stringWithFormat:@"Sony WH-1000XM6 · %@\n%@ · %@\n%@\nNoise Control: %@\nAmbient Level: %@\nFocus on Voice: %@\nVolume: %@\nListening Mode: %@\nEqualizer: %@\nSpeak-to-Chat: %@\nPause on Removal: %@\n%@",finishName(d.finish),_wear.stringValue,_elapsed.stringValue,_power.stringValue,noiseName(d.mode),level,d.voice<0?@"—":d.voice?@"On":@"Off",volume,listeningName(mode),xm6CurveSummary(d),d.modes.chat<0?@"—":d.modes.chat?@"On":@"Off",d.pause<0?@"—":d.pause?@"On":@"Off",_readingTime];
+    return [NSString stringWithFormat:@"Sony WH-1000XM6 · %@\n%@ · %@\n%@\nNoise Control: %@\nAmbient Level: %@\nFocus on Voice: %@\nVolume: %@\nListening Mode: %@\nEqualizer: %@\nSpeak-to-Chat: %@\nPause on Removal: %@\nAuto Power Off: %@\n%@",finishName(d.finish),_wear.stringValue,_elapsed.stringValue,_power.stringValue,noiseName(d.mode),level,d.voice<0?@"—":d.voice?@"On":@"Off",volume,listeningName(mode),xm6CurveSummary(d),d.modes.chat<0?@"—":d.modes.chat?@"On":@"Off",d.pause<0?@"—":d.pause?@"On":@"Off",autoPowerOffName(d.autoPowerOff),_readingTime];
 }
 @end

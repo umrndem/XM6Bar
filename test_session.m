@@ -11,6 +11,14 @@
 @end
 @implementation SessionItem
 @end
+// Allow repaint() to reach the controls without showing a window.
+@interface SessionPopover : NSObject
+@end
+@implementation SessionPopover
+- (BOOL)isShown {return panelOpen;}
+- (NSView *)contentView {return panel.view;}
+- (void)close {panelOpen=false;}
+@end
 static void drain(void) {
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.015]];
 }
@@ -44,6 +52,7 @@ int main(void) {
         SessionItem *bar=[SessionItem new];
         bar.button=[NSButton new]; item=(NSStatusItem *)bar;
         panel=[WearPanel new]; (void)panel.view;
+        popover=(XM6Window *)[SessionPopover new];
         panel.change=^(Control kind,int value){submitChange(kind,value,nil);};
         sound=emptyDetail();
         show(Connecting);
@@ -70,6 +79,22 @@ int main(void) {
         submitChange(ChangeVolume,17,nil);
         assert(!pending && !changeWaiting);
         panelOpen=true;
+        assert(!panel.autoPowerOff.enabled);
+        UInt8 automatic[]={0x27,5,0x10,0}, manual[]={0x29,5,0x11,0};
+        details(automatic,sizeof automatic,first); drain();
+        assert(panel.autoPowerOff.enabled && panel.autoPowerOff.selectedTag==1);
+        [panel.autoPowerOff selectItemWithTag:0];
+        [panel changed:panel.autoPowerOff];
+        AudioAction *timer=takeChange(first);
+        assert(timer && timer.kind==ChangeAutoPowerOff && timer.value==0);
+        assert(panel.autoPowerOff.selectedTag==0 && !panel.autoPowerOff.enabled);
+        assert([status()[@"autoPowerOff"] intValue]==1);
+        completeChange(timer,NO); drain();
+        assert(panel.autoPowerOff.selectedTag==1 && panel.autoPowerOff.enabled);
+        details(manual,sizeof manual,first); drain();
+        assert(panel.autoPowerOff.selectedTag==0 && sound.pause==1 && panel.batteryLog.count==1);
+        assert([panel.summary containsString:@"Auto Power Off: Never"]);
+        puts("PASS Auto Power Off, failed change rolls back, external notification refreshes independently");
         submitChange(ChangeBands,0,nil);
         assert(!pending && !changeWaiting);
         submitChange(ChangeVolume,17,nil);
@@ -93,6 +118,8 @@ int main(void) {
         assert(!takeChange(first));
         unsigned second=newSession();
         deliver(second,24);
+        details(automatic,sizeof automatic,first); drain();
+        assert(!panel.autoPowerOff.enabled && panel.autoPowerOff.selectedTag==-1);
         assert(!pending && old.cancelled && !changeWaiting && !panel.busy);
         assert(current==Worn && [status()[@"volume"] intValue]==24);
         double latest=lastRead;
