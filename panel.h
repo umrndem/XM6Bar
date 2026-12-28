@@ -224,7 +224,7 @@ static NSPopUpButton *pickerAt(NSView *g,CGFloat y,NSString *name,Control kind,N
     for(NSNumber *number in codes) {
         int code=number.intValue;
         NSString *title=kind==ChangeListening ? listeningName(code) : kind==ChangeRoom ? roomName(code) :
-            kind==ChangeAutoPowerOff ? autoPowerOffName(code) : xm6EQName(code);
+            xm6EQName(code);
         [picker addItemWithTitle:title]; picker.lastItem.tag=code;
     }
     [picker addItemWithTitle:@"Unavailable"]; picker.lastItem.tag=-1;
@@ -280,8 +280,8 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
 @property Detail displayed;
 - (void)endEditingSound;
 @property NSSegmentedControl *noise;
-@property NSSwitch *focus,*chat,*pause;
-@property NSPopUpButton *eq,*listening,*room,*autoPowerOff;
+@property NSSwitch *focus,*chat,*pause,*autoPowerOff;
+@property NSPopUpButton *eq,*listening,*room;
 @property AudioSlider *volumeSlider,*levelSlider;
 @property WearView *eqRow,*roomRow;
 @property int shownFinish;
@@ -411,10 +411,9 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     _pause=switchAt(voice,40,@"Pause on Removal",ChangePause,self);
     _pause.toolTip=@"Pause when removed and resume when worn";
     rowHeading(voice,80,@"power",@"Auto Power Off");
-    _autoPowerOff=pickerAt(voice,80,@"Auto Power Off",ChangeAutoPowerOff,@[@1,@0],self);
-    _autoPowerOff.toolTip=@"When Not Worn turns the headphones off after 15 minutes off your head. Never keeps them on until you turn them off.";
-    _autoPowerOff.accessibilityHelp=_autoPowerOff.toolTip;
-    syncPicker(_autoPowerOff,-1,NO);
+    _autoPowerOff=switchAt(voice,80,@"Auto Power Off",ChangeAutoPowerOff,self);
+    _autoPowerOff.enabled=NO;
+    _autoPowerOff.accessibilityHelp=@"Turn off the headphones after 15 minutes off your head.";
     _sections=@[noise,sound,voice];
     _editor=[[CurveEditor alloc] initWithFrame:NSMakeRect(0,116,364,366)];
     _editor.hidden=YES;
@@ -817,7 +816,10 @@ static void syncPicker(NSPopUpButton *p,int value,BOOL enabled) {
     _chat.toolTip=d.modes.chat<0 ? @"Status unavailable" : @"Pause playback when you speak";
     _pause.enabled=edit && canEdit(d,ChangePause);
     _pause.state=d.pause==1 ? NSControlStateValueOn : NSControlStateValueOff;
-    syncPicker(_autoPowerOff,d.autoPowerOff,edit && canEdit(d,ChangeAutoPowerOff));
+    _autoPowerOff.enabled=edit && canEdit(d,ChangeAutoPowerOff);
+    _autoPowerOff.state=d.autoPowerOff==1 ? NSControlStateValueOn : NSControlStateValueOff;
+    _autoPowerOff.accessibilityValueDescription=autoPowerOffName(d.autoPowerOff);
+    _autoPowerOff.toolTip=d.autoPowerOff<0 ? @"Status unavailable" : _autoPowerOff.accessibilityHelp;
     [self layoutSections];
 }
 // Build on demand from the latest confirmed report. Never copy an

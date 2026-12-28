@@ -27,7 +27,7 @@ static BOOL validAutoPowerOff(const UInt8 *b,size_t n) {
     return n==4 && b[1]==0x05 && (b[2]==0x10 || b[2]==0x11) && b[3]==0;
 }
 static NSString *autoPowerOffName(int value) {
-    return value==1 ? @"When Not Worn" : value==0 ? @"Never" : @"Unavailable";
+    return value==1 ? @"On" : value==0 ? @"Off" : @"Unavailable";
 }
 // MDR v2 CONNECT_RET_DEVICE_INFO / SERIES_AND_COLOR_INFO.
 // These are the WH-1000XM6 Sound Connect artwork codes (see ASSETS.md).
